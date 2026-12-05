@@ -6,6 +6,7 @@ import {
   prefetchVersion, importVersion, removeVersion, guessMeta,
 } from "./versions.js";
 import { RELEASES, APP_VERSION } from "./releases.js";
+import { PRAY_SECTIONS, PRAY_TOPICS, CREED } from "./prayers.js";
 import { searchTerms, termsRegex, highlightHTML, highlightDOM, searchVersion, hasCjk } from "./search.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -1177,12 +1178,15 @@ function toast(msg) {
    ============================================================ */
 
 const page = $("#page");
-let view = "reader"; // reader | books | chapters | notes | bookmarks | history | settings
+let view = "reader"; // reader | books | chapters | pray | me | settings
 let bibleView = "reader"; // last place inside the Bible tab
-const NAV_OF = { reader: "bible", books: "bible", chapters: "bible", notes: "notes", bookmarks: "bookmarks", history: "history", settings: "settings" };
+const NAV_OF = { reader: "bible", books: "bible", chapters: "bible", pray: "pray", me: "me", settings: "settings" };
 const CHEVRON = '<svg viewBox="0 0 24 24" class="chev-r"><path d="M9 6l6 6-6 6"/></svg>';
 
 function openPage(name, title, html, { back = null, actions = "" } = {}) {
+  prayStop();
+  pageRedraw = null;
+  pageGen++;
   view = name;
   if (NAV_OF[name] === "bible") bibleView = name;
   else pendingNewTab = false;
@@ -1212,8 +1216,13 @@ function openPage(name, title, html, { back = null, actions = "" } = {}) {
 }
 
 let readerScrollY = 0;
+let pageRedraw = null; // redraws the open page after a version change
+let pageGen = 0; // bumped whenever a page opens, so late async work can tell it is stale
 
 function showReader() {
+  prayStop();
+  pageRedraw = null;
+  pageGen++;
   view = bibleView = "reader";
   pendingNewTab = false;
   if (!page.hidden) {
@@ -1248,9 +1257,8 @@ $("#bottomnav").onclick = (e) => {
       else if (bibleView === "reader") showReader();
       else openBooks();
       break;
-    case "notes": openNotesPage(); break;
-    case "bookmarks": openBookmarksPage(); break;
-    case "history": openHistoryPage(); break;
+    case "pray": openPrayPage(); break;
+    case "me": openMePage(); break;
     case "settings": openSettings(); break;
   }
 };
@@ -1534,6 +1542,7 @@ function openVersionSheet() {
     $$(`[data-group="${group}"] button`, body).forEach((x) => x.classList.toggle("on", x === btn));
     applySettings();
     if (group !== "textMode") render({ scrollTo: topVisibleVerse() || activeTab().v });
+    if (group !== "textMode") pageRedraw?.();
     if (group === "zh") prefetchVersion(s.zh);
   };
 }
@@ -1704,9 +1713,216 @@ function deleteRangeNote(g) {
   }
 }
 
-/* ---------- Notes, bookmarks and history pages ---------- */
+/* ---------- Prayer: Scripture by topic ---------- */
 
-let notesTab = "notes";
+const PRAY_ICON = {
+  bookmark: '<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>',
+  book: '<svg viewBox="0 0 24 24"><path d="M12 6.5C10.5 5 8 4.5 4 4.5v14c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-14c-4 0-6.5.5-8 2z"/><path d="M12 6.5v14"/></svg>',
+};
+const prayTopic = (id) => PRAY_TOPICS.find((p) => p.id === id);
+// Name in the interface language, and the other language as a subtitle.
+const prName = (o) => (isEn() ? o.en : trad() ? o.zht : o.zhs);
+const prOther = (o) => (isEn() ? (trad() ? o.zht : o.zhs) : o.en);
+const stripNotes = (s) => (s || "").replace(/（[注註]：[^）]*）/g, "");
+const rangeTail = (r) => `${r.c}:${r.v}${r.to > r.v ? "–" + r.to : ""}`;
+
+/** Both references of a passage; CSS hides one when only one language is shown. */
+function prRefs(r) {
+  const zh = `<span class="pr-rz">${esc(zhBookName(r.b) + " " + rangeTail(r))}</span>`;
+  const en = `<span class="pr-re">${esc(BOOKS[r.b].en + " " + rangeTail(r))}</span>`;
+  return isEn() ? en + zh : zh + en;
+}
+
+async function passageText(id, r, zh) {
+  if (!id) return "";
+  const ch = await getChapter(id, r.b, r.c);
+  return (ch || []).slice(r.v - 1, r.to).map(stripNotes).filter(Boolean).join(zh ? "" : " ");
+}
+
+/** Chinese and English text of a passage; the HTML puts each version's short name after its text. */
+async function passageData(r) {
+  const zhId = state.settings.zh, enId = englishVersion();
+  const [z, e] = await Promise.all([passageText(zhId, r, true), passageText(enId, r)]);
+  const tag = (id) => `<span class="pr-ver">${esc(versionMeta(id)?.short || "")}</span>`;
+  const html = `${z ? `<div class="pr-z">${esc(z)}${tag(zhId)}</div>` : ""}${e ? `<div class="pr-e">${esc(e)}${tag(enId)}</div>` : ""}`;
+  return { z, e, html };
+}
+const loadErrorHTML = () => `<div class="pr-e">${t("loadError")}</div>`;
+
+/* Read aloud on the prayer pages: a short list of lines, independent of the reader's player. */
+const prayTts = { token: 0, playing: false, onStop: null };
+
+function prayStop() {
+  if (!prayTts.playing) return;
+  prayTts.playing = false;
+  prayTts.token++;
+  cancelSpeech();
+  const cb = prayTts.onStop;
+  prayTts.onStop = null;
+  cb?.();
+}
+
+/** Lines to read for zh / en text, following the display and read-aloud settings. */
+function prayParts(pairs) {
+  const s = state.settings;
+  const mode = s.textMode !== "both" ? s.textMode : s.ttsContent;
+  const parts = [];
+  for (const [z, e] of pairs) {
+    if (z && mode !== "en") parts.push(["zh", z]);
+    if (e && mode !== "zh") parts.push(["en", e]);
+  }
+  return parts;
+}
+
+async function praySpeak(parts, { onDone, onStop }) {
+  if (!synth) return toast(t("tts.failTitle"));
+  ttsStop();
+  prayStop();
+  const token = ++prayTts.token;
+  prayTts.playing = true;
+  prayTts.onStop = onStop;
+  await voicesReady();
+  let i = 0;
+  const next = () => {
+    if (token !== prayTts.token) return;
+    if (i >= parts.length) {
+      prayTts.playing = false;
+      prayTts.onStop = null;
+      return onDone?.();
+    }
+    const [lang, text] = parts[i++];
+    const u = utter(text, lang);
+    u.onend = next;
+    u.onerror = (e) => {
+      if (e.error !== "interrupted" && e.error !== "canceled") next();
+    };
+    setTimeout(() => token === prayTts.token && synth.speak(u), Math.max(0, lastCancel + 200 - Date.now()));
+  };
+  next();
+}
+
+function openPrayPage() {
+  const sections = PRAY_SECTIONS.map((sec, si) => {
+    const items = PRAY_TOPICS.filter((p) => p.sec === si);
+    return `<div class="pr-sec">${esc(prName(sec))}</div><div class="pr-grid">${items.map((p, k) => `<button class="pr-card${si === 0 ? " hl" : ""}${items.length % 2 && k === items.length - 1 ? " wide" : ""}" data-topic="${p.id}">
+        <span class="pr-t">${esc(prName(p))}</span><span class="pr-s">${esc(prOther(p))}</span>
+        <span class="pr-n">${p.creed ? t("pray.creedFull") : t("pray.count", { n: p.vs.length })}</span></button>`).join("")}</div>`;
+  }).join("");
+  const body = openPage("pray", t("tab.pray"), `<p class="pr-intro">${t("pray.intro")}</p>${sections}`);
+  body.onclick = (e) => {
+    const el = e.target.closest("[data-topic]");
+    if (el) openPrayTopic(el.dataset.topic);
+  };
+}
+
+function openPrayTopic(id) {
+  const p = prayTopic(id);
+  if (p.creed) return openCreed();
+  const body = openPage("pray", prName(p), `<button class="pr-start" data-k="0">${PLAY_ICON}<span>${t("pray.start")}</span></button><div id="pr-list"></div>`,
+    { back: { label: t("tab.pray"), onClick: openPrayPage }, actions: versionPill() });
+  const list = $("#pr-list", body);
+  const fill = async () => {
+    const gen = pageGen;
+    const rows = await Promise.all(p.vs.map((r) => passageData(r).then((d) => d.html, loadErrorHTML)));
+    if (gen !== pageGen) return;
+    list.innerHTML = p.vs.map((r, k) => `<button class="pr-v" data-k="${k}"><div class="pr-ref">${prRefs(r)}</div>${rows[k]}</button>`).join("");
+  };
+  pageRedraw = fill;
+  body.onclick = (e) => {
+    const el = e.target.closest("[data-k]");
+    if (el) openPrayFocus(id, Number(el.dataset.k));
+  };
+  fill();
+}
+
+/** One passage at a time, large, with read-aloud, bookmark and a link to its chapter. */
+function openPrayFocus(id, k, { autoplay = false } = {}) {
+  const p = prayTopic(id);
+  const r = p.vs[k];
+  const n = p.vs.length;
+  const keys = Array.from({ length: r.to - r.v + 1 }, (_, i) => vkey(r.b, r.c, r.v + i));
+  const body = openPage("pray", `${k + 1} / ${n}`, `<div class="pr-focus">
+      ${n > 1 ? `<div class="pr-prog">${p.vs.map((_, j) => `<i class="${j === k ? "on" : ""}"></i>`).join("")}</div>` : ""}
+      <div class="pr-ref">${prRefs(r)}</div><div id="pr-text"></div></div>
+    <div class="pr-ctl"><div class="pr-tools">
+      <button data-act="bm"></button>
+      <button class="pr-play" data-act="play"></button>
+      <button data-act="ctx">${PRAY_ICON.book}<span>${t("pray.context")}</span></button></div>
+      <div class="pr-nav"><button data-act="prev"${k ? "" : " disabled"}>${t("pray.prev")}</button>
+      <button class="next" data-act="next">${t(k === n - 1 ? "pray.done" : "pray.next")}</button></div></div>`,
+    { back: { label: prName(p), onClick: () => openPrayTopic(id) } });
+  const bm = $('[data-act="bm"]', body);
+  const play = $('[data-act="play"]', body);
+  const drawBm = () => {
+    const on = keys.every((key) => state.bookmarks[key]);
+    bm.classList.toggle("on", on);
+    bm.innerHTML = `${PRAY_ICON.bookmark}<span>${t(on ? "act.unbookmark" : "act.bookmark")}</span>`;
+  };
+  const drawPlay = () => {
+    play.innerHTML = prayTts.playing ? PAUSE_ICON : PLAY_ICON;
+    play.setAttribute("aria-label", t(prayTts.playing ? "pl.pause" : "nav.read"));
+  };
+  let pairs = [];
+  const fill = async () => {
+    const gen = pageGen;
+    const d = await passageData(r).catch(() => null);
+    if (gen !== pageGen) return;
+    $("#pr-text", body).innerHTML = d ? d.html : loadErrorHTML();
+    pairs = d ? [[d.z, d.e]] : [];
+  };
+  const step = (to) => {
+    if (to >= 0 && to < n) openPrayFocus(id, to, { autoplay: prayTts.playing });
+    else if (to >= n) openPrayTopic(id);
+  };
+  const start = () => praySpeak(prayParts(pairs), {
+    onDone: () => (k < n - 1 ? openPrayFocus(id, k + 1, { autoplay: true }) : drawPlay()),
+    onStop: drawPlay,
+  }).then(drawPlay);
+  pageRedraw = fill;
+  body.onclick = (e) => {
+    const act = e.target.closest("[data-act]")?.dataset.act;
+    if (act === "bm") {
+      const add = !keys.every((key) => state.bookmarks[key]);
+      for (const key of keys) add ? (state.bookmarks[key] = Date.now()) : delete state.bookmarks[key];
+      persist("bookmarks");
+      drawBm();
+      if (rendered) render({ scrollTo: topVisibleVerse() || activeTab().v });
+    } else if (act === "play") {
+      prayTts.playing ? prayStop() : start();
+      drawPlay();
+    } else if (act === "ctx") {
+      showReader();
+      go(r.b, r.c, r.v, { flash: true });
+    } else if (act === "prev") step(k - 1);
+    else if (act === "next") step(k + 1);
+  };
+  onSwipe(body, (dir) => view === "pray" && $(".pr-focus", body) && k + dir >= 0 && k + dir < n && step(k + dir));
+  drawBm();
+  drawPlay();
+  fill().then(() => autoplay && start());
+}
+
+function openCreed() {
+  const p = prayTopic("creed");
+  const zh = CREED[trad() ? "zht" : "zhs"];
+  const lines = zh.map((z, i) => `<div class="pr-cl"><div class="pr-z">${esc(z)}</div><div class="pr-e">${esc(CREED.en[i])}</div></div>`).join("");
+  const title = isEn() ? [p.en, prOther(p)] : [prName(p), p.en];
+  const body = openPage("pray", prName(p), `<button class="pr-start" data-act="play"></button>
+    <div class="pr-v pr-creed"><div class="pr-ref"><span class="${isEn() ? "pr-re" : "pr-rz"}">${esc(title[0])}</span><span class="${isEn() ? "pr-rz" : "pr-re"}">${esc(title[1])}</span></div>
+    ${lines}<div class="pr-src">${t("pray.creedSource")}</div></div>`,
+    { back: { label: t("tab.pray"), onClick: openPrayPage } });
+  const btn = $('[data-act="play"]', body);
+  const draw = () => (btn.innerHTML = prayTts.playing ? `${PAUSE_ICON}<span>${t("pray.stop")}</span>` : `${PLAY_ICON}<span>${t("nav.read")}</span>`);
+  body.onclick = (e) => {
+    if (!e.target.closest('[data-act="play"]')) return;
+    if (prayTts.playing) prayStop();
+    else praySpeak(prayParts(zh.map((z, i) => [z, CREED.en[i]])), { onDone: draw, onStop: draw }).then(draw);
+    draw();
+  };
+  draw();
+}
+
+/* ---------- Notes, bookmarks and history pages ---------- */
 
 /** Shared taps on list pages: open a passage, or delete a row. */
 function listClicks(body, redraw) {
@@ -1740,36 +1956,55 @@ function listClicks(body, redraw) {
   };
 }
 
-function openNotesPage() {
-  const body = openPage("notes", t("tab.notes"), "");
+const LIB_TABS = ["notes", "marks", "bookmarks", "history"];
+
+/** 我的: notes, highlights, bookmarks and history on one page, one segment each. */
+function openMePage() {
+  const body = openPage("me", t("tab.me"), "");
   const draw = () => {
-    body.innerHTML = `<div class="seg full" id="notes-seg" style="margin-bottom:6px">
-        ${["notes", "marks"].map((id) => `<button data-tab="${id}" class="${notesTab === id ? "on" : ""}">${t("lib." + id)}</button>`).join("")}
+    const cur = LIB_TABS.includes(state.settings.libTab) ? state.settings.libTab : "notes";
+    body.innerHTML = `<div class="seg full" id="lib-seg" style="margin-bottom:6px">
+        ${LIB_TABS.map((id) => `<button data-tab="${id}" class="${cur === id ? "on" : ""}">${t("lib." + id)}</button>`).join("")}
       </div><div id="lib-list"></div>`;
-    $("#notes-seg", body).onclick = (e) => {
+    $("#lib-seg", body).onclick = (e) => {
       const el = e.target.closest("[data-tab]");
-      if (!el) return;
-      notesTab = el.dataset.tab;
-      draw();
+      if (el) pick(el.dataset.tab);
     };
-    (notesTab === "notes" ? drawNotes : drawMarks)($("#lib-list", body));
+    ({ notes: drawNotes, marks: drawMarks, bookmarks: drawBookmarks, history: drawHistory })[cur]($("#lib-list", body));
+  };
+  const pick = (id) => {
+    state.settings.libTab = id;
+    persist("settings");
+    draw();
   };
   listClicks(body, draw);
+  onSwipe(body, (dir) => {
+    if (view !== "me") return;
+    const i = LIB_TABS.indexOf(state.settings.libTab || "notes") + dir;
+    if (i >= 0 && i < LIB_TABS.length) pick(LIB_TABS[i]);
+  });
   draw();
 }
 
-function openBookmarksPage() {
-  const body = openPage("bookmarks", t("tab.bookmarks"), `<div id="lib-list"></div>`);
-  const draw = () => drawBookmarks($("#lib-list", body));
-  listClicks(body, draw);
-  draw();
-}
-
-function openHistoryPage() {
-  const body = openPage("history", t("tab.history"), `<div id="lib-list"></div>`);
-  const draw = () => drawHistory($("#lib-list", body));
-  listClicks(body, draw);
-  draw();
+/**
+ * Call back with +1 (swipe left: next) or -1 (swipe right: previous) for a clear
+ * sideways swipe on el. Set once per element; the latest callback wins.
+ */
+function onSwipe(el, cb) {
+  el._swipe = cb;
+  if (el._swipeBound) return;
+  el._swipeBound = true;
+  let x0 = null, y0 = 0, t0 = 0;
+  el.addEventListener("touchstart", (e) => {
+    if (e.touches.length !== 1 || e.target.closest("input, textarea, select")) return (x0 = null);
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now();
+  }, { passive: true });
+  el.addEventListener("touchend", (e) => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+    x0 = null;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy) && Date.now() - t0 < 700) el._swipe?.(dx < 0 ? 1 : -1);
+  }, { passive: true });
 }
 
 function sortedKeys(obj, time) {

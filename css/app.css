@@ -759,3 +759,72 @@ body.page-open.playing .page { padding-bottom: calc(var(--nav-h) + var(--safe-b)
 .share-group .btn { margin-top: 4px; }
 .share-group .ver-line { margin-top: 8px; font-size: 14px; line-height: 1.7; opacity: .8; }
 .share-group .ver-line a { color: inherit; }
+
+/* =========================================================
+   Prayer (祷告)
+   ========================================================= */
+.pr-intro { color: var(--text-2); font-size: 15px; margin: 2px 2px 14px; line-height: 1.6; }
+.pr-sec { font-size: 14px; font-weight: 600; color: var(--muted); margin: 20px 2px 8px; }
+.pr-intro + .pr-sec { margin-top: 0; }
+.pr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pr-card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 14px 12px;
+  text-align: left; display: flex; flex-direction: column; gap: 3px; min-height: 92px;
+}
+.pr-card.hl { background: var(--accent-soft); border-color: transparent; }
+.pr-card.wide { grid-column: 1 / 3; }
+.pr-card .pr-t { font-size: 18px; font-weight: 600; color: var(--text); }
+.pr-card .pr-s { font-size: 13px; color: var(--muted); }
+.pr-card .pr-n { margin-top: auto; padding-top: 4px; font-size: 12px; color: var(--accent); }
+.pr-start {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+  background: var(--accent); color: #fff; border-radius: 12px; padding: 13px; font-size: 16px; font-weight: 600; margin: 4px 0 16px;
+}
+.pr-start svg { width: 18px; height: 18px; fill: currentColor; stroke: none; }
+.pr-v {
+  display: block; width: 100%; text-align: left; background: var(--surface); border: 1px solid var(--line);
+  border-radius: 14px; padding: 14px; margin-bottom: 10px;
+}
+.pr-ref { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 15px; margin-bottom: 6px; }
+.pr-ref > :first-child { font-weight: 600; color: var(--accent); }
+.pr-ref > :last-child { color: var(--muted); }
+.pr-v .pr-z { font-size: 18px; line-height: 1.65; color: var(--text); }
+.pr-v .pr-e { font-size: 15px; line-height: 1.55; color: var(--text-2); margin-top: 6px; }
+.pr-ver {
+  display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 5px; background: var(--surface-2);
+  color: var(--muted); font-size: 12px; line-height: 20px; vertical-align: 2px; white-space: nowrap; font-weight: 400;
+}
+body.text-zh .pr-e, body.text-zh .pr-re { display: none; }
+body.text-en .pr-z, body.text-en .pr-rz { display: none; }
+body.text-en .pr-v .pr-e { margin-top: 0; font-size: 17px; color: var(--text); }
+
+.pr-creed .pr-cl + .pr-cl { margin-top: 10px; }
+.pr-creed .pr-e { margin-top: 2px; }
+.pr-src { margin-top: 16px; font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+.pr-focus { padding-bottom: 190px; }
+.pr-prog { display: flex; gap: 6px; justify-content: center; margin: 6px 0 18px; }
+.pr-prog i { width: 8px; height: 8px; border-radius: 4px; background: var(--line); }
+.pr-prog i.on { width: 22px; background: var(--accent); }
+.pr-focus .pr-ref { flex-direction: column; align-items: center; gap: 2px; margin-bottom: 14px; font-size: 16px; }
+.pr-focus .pr-ref > :last-child { font-size: 14px; }
+.pr-focus #pr-text { padding: 0 4px; }
+.pr-focus .pr-z { font-size: calc(var(--fs) + 4px); line-height: 1.75; color: var(--text); }
+.pr-focus .pr-e { font-size: calc(var(--fs) - 2px); line-height: 1.6; color: var(--text-2); margin-top: 16px; }
+body.text-en .pr-focus .pr-e { margin-top: 0; font-size: calc(var(--fs) + 2px); color: var(--text); }
+.pr-ctl {
+  position: fixed; z-index: 30; left: 0; right: 0; bottom: calc(var(--nav-h) + var(--safe-b));
+  background: var(--bg); border-top: 1px solid var(--line); padding: 8px 16px 12px;
+}
+.pr-ctl > * { max-width: 720px; margin-left: auto; margin-right: auto; }
+.pr-tools { display: flex; justify-content: center; align-items: center; gap: 36px; margin-bottom: 10px; }
+.pr-tools button { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); min-width: 64px; }
+.pr-tools button svg { width: 24px; height: 24px; }
+.pr-tools button.on { color: var(--accent); }
+.pr-tools button.on svg { fill: currentColor; }
+.pr-tools .pr-play { width: 54px; height: 54px; min-width: 0; border-radius: 27px; background: var(--accent); color: #fff; justify-content: center; }
+.pr-tools .pr-play svg { fill: currentColor; stroke: none; }
+.pr-nav { display: flex; gap: 10px; }
+.pr-nav button { flex: 1; padding: 13px; border-radius: 12px; background: var(--surface-2); font-size: 16px; }
+.pr-nav button.next { background: var(--accent); color: #fff; font-weight: 600; }
+.pr-nav button:disabled { opacity: 0.4; cursor: default; }
