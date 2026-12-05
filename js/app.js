@@ -1186,6 +1186,7 @@ const CHEVRON = '<svg viewBox="0 0 24 24" class="chev-r"><path d="M9 6l6 6-6 6"/
 function openPage(name, title, html, { back = null, actions = "" } = {}) {
   prayStop();
   pageRedraw = null;
+  here = null; // the page's opener sets it again if it can be reopened after an update
   pageGen++;
   view = name;
   if (NAV_OF[name] === "bible") bibleView = name;
@@ -1217,11 +1218,13 @@ function openPage(name, title, html, { back = null, actions = "" } = {}) {
 
 let readerScrollY = 0;
 let pageRedraw = null; // redraws the open page after a version change
+let here = null; // [page, ...args] of the open page, to reopen it after an update reloads the app
 let pageGen = 0; // bumped whenever a page opens, so late async work can tell it is stale
 
 function showReader() {
   prayStop();
   pageRedraw = null;
+  here = null;
   pageGen++;
   view = bibleView = "reader";
   pendingNewTab = false;
@@ -1737,7 +1740,27 @@ function safeToReload() {
 function applyUpdate() {
   if (UPD.applying) return;
   UPD.applying = true;
+  try {
+    if (here) sessionStorage.setItem("bible.reopen", JSON.stringify(here));
+  } catch {}
   location.reload();
+}
+
+/** After an update reloaded the app: back to the page that was open. */
+function reopenAfterUpdate() {
+  let at = null;
+  try {
+    at = JSON.parse(sessionStorage.getItem("bible.reopen"));
+    sessionStorage.removeItem("bible.reopen");
+  } catch {}
+  if (!Array.isArray(at)) return;
+  const [name, id, k] = at;
+  const topic = typeof id === "string" && prayTopic(id);
+  if (name === "pray") openPrayPage();
+  else if (name === "me") openMePage();
+  else if (name === "settings") openSettings();
+  else if (name === "topic" && topic) openPrayTopic(id);
+  else if (name === "focus" && topic && Number.isInteger(k) && topic.vs[k]) openPrayFocus(id, k);
 }
 
 function updateFound() {
@@ -1769,6 +1792,7 @@ function watchForUpdates() {
       if (UPD.ready && safeToReload()) applyUpdate(); // going to the background: update unseen
     } else {
       UPD.seen = Date.now();
+      if (UPD.ready && safeToReload()) return applyUpdate(); // back with an update waiting: put it in now
       checkUpdate();
     }
   });
@@ -1795,8 +1819,8 @@ document.addEventListener("click", (e) => {
 });
 
 async function checkNow() {
-  if (UPD.checking) return;
   if (UPD.ready) return applyUpdate();
+  if (UPD.checking) return;
   UPD.checking = true;
   paintVer();
   let coming = false;
@@ -1911,6 +1935,7 @@ function openPrayPage() {
         <span class="pr-n">${p.creed ? t("pray.creedFull") : t("pray.count", { n: p.vs.length })}</span></button>`).join("")}</div>`;
   }).join("");
   const body = openPage("pray", t("tab.pray"), `<p class="pr-intro">${t("pray.intro")}</p>${sections}`);
+  here = ["pray"];
   body.onclick = (e) => {
     const el = e.target.closest("[data-topic]");
     if (el) openPrayTopic(el.dataset.topic);
@@ -1922,6 +1947,7 @@ function openPrayTopic(id) {
   if (p.creed) return openCreed();
   const body = openPage("pray", prName(p), `<button class="pr-start" data-k="0">${PLAY_ICON}<span>${t("pray.start")}</span></button><div id="pr-list"></div>`,
     { back: { label: t("tab.pray"), onClick: openPrayPage }, actions: versionPill() });
+  here = ["topic", id];
   const list = $("#pr-list", body);
   const fill = async () => {
     const gen = pageGen;
@@ -1953,6 +1979,7 @@ function openPrayFocus(id, k, { autoplay = false } = {}) {
       <div class="pr-nav"><button data-act="prev"${k ? "" : " disabled"}>${t("pray.prev")}</button>
       <button class="next" data-act="next">${t(k === n - 1 ? "pray.done" : "pray.next")}</button></div></div>`,
     { back: { label: prName(p), onClick: () => openPrayTopic(id) } });
+  here = ["focus", id, k];
   const bm = $('[data-act="bm"]', body);
   const play = $('[data-act="play"]', body);
   const drawBm = () => {
@@ -2013,6 +2040,7 @@ function openCreed() {
     <div class="pr-v pr-creed"><div class="pr-ref"><span class="${isEn() ? "pr-re" : "pr-rz"}">${esc(title[0])}</span><span class="${isEn() ? "pr-rz" : "pr-re"}">${esc(title[1])}</span></div>
     ${lines}<div class="pr-src">${t("pray.creedSource")}</div></div>`,
     { back: { label: t("tab.pray"), onClick: openPrayPage } });
+  here = ["topic", "creed"];
   const btn = $('[data-act="play"]', body);
   const draw = () => (btn.innerHTML = prayTts.playing ? `${PAUSE_ICON}<span>${t("pray.stop")}</span>` : `${PLAY_ICON}<span>${t("nav.read")}</span>`);
   body.onclick = (e) => {
@@ -2063,6 +2091,7 @@ const LIB_TABS = ["notes", "marks", "bookmarks", "history"];
 /** 我的: notes, highlights, bookmarks and history on one page, one segment each. */
 function openMePage() {
   const body = openPage("me", t("tab.me"), "");
+  here = ["me"];
   const draw = () => {
     const cur = LIB_TABS.includes(state.settings.libTab) ? state.settings.libTab : "notes";
     body.innerHTML = `<div class="seg full" id="lib-seg" style="margin-bottom:6px">
@@ -2400,6 +2429,7 @@ function openSettings(focusImport = false) {
       ${t("tip")}</p>
     <input type="file" id="file-version" accept=".json,application/json" hidden>
     <input type="file" id="file-backup" accept=".json,application/json" hidden>`);
+  here = ["settings"];
 
   $("#ui-lang", body).onclick = (e) => {
     const el = e.target.closest("[data-v]");
@@ -2654,6 +2684,7 @@ function refFromHash() {
     showReader();
     go(r.book, r.chapter, r.verse, { flash: !!r.verse });
   });
+  reopenAfterUpdate();
   watchForUpdates();
   // Make the default Chinese text available offline in the background.
   setTimeout(() => prefetchVersion(state.settings.zh), 3000);

@@ -36,6 +36,8 @@ It's a static site with no build step:
 python3 -m http.server 8765
 ```
 
+`node test/update.js` checks, with the real service worker, that new versions arrive without closing the app (needs Playwright).
+
 After editing `js/strings/zhs.js` or `js/intro.js`, regenerate the 繁體 files (needs `pip install opencc-python-reimplemented`):
 
 ```bash

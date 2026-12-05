@@ -74,6 +74,7 @@ const srv = spawn("python3", ["-m", "http.server", "8771"], { cwd: D, stdio: "ig
   ok("tap after a new version is out: card offers 有新版本 · 更新", (await p.$eval("#verc", (x) => x.textContent)).includes("有新版本 · 更新"));
   await navigated(() => p.click("#verc")); await dismiss();
   ok("… tap it: updated", (await ver()) === cur, await ver());
+  ok("… and still on Settings afterwards", !!(await p.$("#verc")));
 
   // 3) in use: a bar, no reload in your face
   await sleep(5500);
@@ -86,6 +87,8 @@ const srv = spawn("python3", ["-m", "http.server", "8771"], { cwd: D, stdio: "ig
   ok("tap 立即更新: new version", (await ver()) === cur, await ver());
 
   // 4) writing a note when an update arrives: never reloads over it, not even in the background
+  await p.click('[data-nav="bible"]'); await sleep(300);
+  if (await p.evaluate(() => !document.querySelector("#page").hidden)) { await p.click('[data-nav="bible"]'); await sleep(300); }
   await sleep(5500);
   await p.evaluate(() => { const v = document.querySelector('.v[data-v="16"]'); v.click(); });
   await sleep(300);
@@ -96,23 +99,31 @@ const srv = spawn("python3", ["-m", "http.server", "8771"], { cwd: D, stdio: "ig
   publish(); await swUpdate(); await sleep(3000);
   await p.evaluate(() => __vis(true)); await sleep(1500);
   ok("writing a note: going to the background does not reload over it", sheetOpen && (await ver()) !== cur, { sheetOpen });
-  await p.evaluate(() => { __vis(false); document.querySelector("#sheet-close, .sheet-close")?.click(); });
-  await p.keyboard.press("Escape"); await sleep(300);
-  await p.evaluate(() => { if (!document.querySelector("#sheet").hidden) document.querySelector("#sheet .sheet-head button, #sheet [data-close]")?.click(); });
+  await p.evaluate(() => { __vis(false); document.querySelector("#sheet-close").click(); });
   await sleep(300);
+  await p.evaluate(() => { if (!document.querySelector("#sheet").hidden) document.querySelector("#sheet-close").click(); });
+  await sleep(300);
+  // put the verse selection away too (the app never reloads over a selection)
+  if (await p.evaluate(() => document.body.classList.contains("selecting"))) await p.evaluate(() => document.querySelector('.v[data-v="16"]').click());
+  await sleep(300);
+  ok("… note closed and nothing selected", await p.evaluate(() => document.querySelector("#sheet").hidden && !document.body.classList.contains("selecting")));
 
   // 5) going to the background with an update waiting: updated unseen
   await navigated(() => p.evaluate(() => __vis(true)));
   ok("background with an update waiting: updates unseen", (await ver()) === cur, await ver());
-  await p.evaluate(() => __vis(false)); await dismiss();
-  ok("… and the 已更新 sheet says so when you come back", true);
+  await p.evaluate(() => __vis(false)); await sleep(800);
+  ok("… and the 已更新 sheet says so when you come back", !!(await p.$(".wn-scrim")));
+  await dismiss();
 
-  // 6) coming back from the background: checks, and puts it in right away
+  // 6) coming back from the background: checks, puts it in right away, and keeps your place
+  await p.click('[data-nav="pray"]'); await p.click('[data-topic="work"]'); await sleep(500);
+  await p.click('.pr-v[data-k="1"]'); await sleep(500);
   await sleep(5500);
   await p.evaluate(() => __vis(true));
   publish();
   await navigated(() => p.evaluate(() => __vis(false))); await dismiss();
   ok("coming back to the app: new version right away", (await ver()) === cur, await ver());
+  ok("… still on the same prayer passage (2 / 4)", (await p.textContent("#page-title")) === "2 / 4", await p.textContent("#page-title"));
 
   // 7) offline: still opens from the saved copy
   srv.kill(); await sleep(300);

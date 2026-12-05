@@ -6,17 +6,17 @@ export const RELEASES = [
     v: "1.9.0", date: "2026-12-05",
     notes: {
       zh: [
-        "新版本会自动装好，不用再关掉 app 重开：刚打开或回到 app 时直接换成新版；app 在背景时也会悄悄更新",
+        "新版本会自动装好，不用再关掉 app 重开：刚打开或回到 app 时直接换成新版；app 在背景时也会悄悄更新。更新后会回到你原来所在的页面（例如「祷告」里的同一段经文）",
         "正在用的时候有新版本，下方会出现「有新版本可以更新」，按「立即更新」就好；正在写笔记、选取文字或朗读时不会突然重新载入",
         "「设定」最上面多了版本卡片：显示版本、更新时间和是否已是最新，点一下可以马上检查有没有新版本",
       ],
       zht: [
-        "新版本會自動裝好，不用再關掉 app 重開：剛打開或回到 app 時直接換成新版；app 在背景時也會悄悄更新",
+        "新版本會自動裝好，不用再關掉 app 重開：剛打開或回到 app 時直接換成新版；app 在背景時也會悄悄更新。更新後會回到你原來所在的頁面（例如「禱告」裡的同一段經文）",
         "正在用的時候有新版本，下方會出現「有新版本可以更新」，按「立即更新」就好；正在寫筆記、選取文字或朗讀時不會突然重新載入",
         "「設定」最上面多了版本卡片：顯示版本、更新時間和是否已是最新，點一下可以馬上檢查有沒有新版本",
       ],
       en: [
-        "New versions now install by themselves, with no need to close and reopen the app: right away when you open or come back to it, or quietly while it is in the background",
+        "New versions now install by themselves, with no need to close and reopen the app: right away when you open or come back to it, or quietly while it is in the background, and you stay on the page you were on (such as the same passage in Pray)",
         "If a new version arrives while you are using the app, a bar offers \u201cUpdate now\u201d; it never reloads while you are writing a note, selecting text or listening",
         "Settings now starts with a version card: the version, when it was published and whether it is the newest. Tap it to check for a new version now",
       ],
