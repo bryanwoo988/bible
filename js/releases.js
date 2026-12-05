@@ -3,6 +3,20 @@
 // once, and Settings → "What's new" lists them all (whatsnew.js).
 export const RELEASES = [
   {
+    v: "1.7.1", date: "2026-12-05",
+    notes: {
+      zh: [
+        "修好：在底部导航栏连点两下同一个按钮，画面不会再放大；其他按钮连点也不会放大，经文仍然可以用两指放大",
+      ],
+      zht: [
+        "修好：在底部導覽列連點兩下同一個按鈕，畫面不會再放大；其他按鈕連點也不會放大，經文仍然可以用兩指放大",
+      ],
+      en: [
+        "Fixed: tapping the same button in the bottom bar twice no longer zooms the page, and neither does tapping other buttons twice; you can still pinch to zoom the text",
+      ],
+    },
+  },
+  {
     v: "1.7.0", date: "2026-11-18",
     notes: {
       zh: [

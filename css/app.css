@@ -111,7 +111,7 @@ body {
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: none;
 }
-button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; touch-action: manipulation; }
 svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 input, select, textarea { font: inherit; color: inherit; }
 [hidden] { display: none !important; }
@@ -578,6 +578,8 @@ body.selecting .quickbar { display: none; }
   position: fixed; z-index: 35; left: 0; right: 0; bottom: 0;
   height: calc(var(--nav-h) + var(--safe-b)); padding-bottom: var(--safe-b);
   display: flex; background: var(--surface); border-top: 1px solid var(--line);
+  /* Tapping a tab twice must not zoom the page (iOS double-tap zoom). */
+  touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
 .bottomnav button {
   flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
