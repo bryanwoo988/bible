@@ -828,3 +828,21 @@ body.text-en .pr-focus .pr-e { margin-top: 0; font-size: calc(var(--fs) + 2px); 
 .pr-nav button { flex: 1; padding: 13px; border-radius: 12px; background: var(--surface-2); font-size: 16px; }
 .pr-nav button.next { background: var(--accent); color: #fff; font-weight: 600; }
 .pr-nav button:disabled { opacity: 0.4; cursor: default; }
+
+/* Settings: version card (tap to check for a new version) */
+.verc {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px;
+}
+.verc img { width: 40px; height: 40px; border-radius: 10px; flex: none; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
+.verc .v-t { flex: 1; min-width: 0; }
+.verc .v-t b { display: block; font-size: 16px; }
+.verc .v-t small { display: block; font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+.v-ok, .v-chk, .v-up { flex: none; white-space: nowrap; font-size: 12.5px; font-weight: 700; padding: 6px 10px; border-radius: 999px; }
+.v-ok { color: #1f9d55; background: rgba(31, 157, 85, 0.12); }
+.v-chk { color: var(--muted); background: var(--surface-2); }
+.v-up { color: #fff; background: var(--accent); padding: 8px 14px; font-size: 13px; }
+.ver-links { text-align: right; margin: 8px 4px 0; font-size: 14px; }
+.ver-links a { color: var(--accent); }
+/* The shared "new version" bar (whatsnew.js) sits above the bottom bar. */
+.wn-bar { bottom: calc(var(--nav-h) + var(--safe-b) + 10px) !important; }

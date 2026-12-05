@@ -26,7 +26,7 @@ A simple bilingual (Chinese / English) Bible app that installs on a phone's home
 
 ## Releasing an update
 
-Add an entry at the top of `js/releases.js` (version, date, and what changed in 简体 / 繁體 / English) and bump `VERSION` in `sw.js`. After the update, the app shows the new entries once, and Settings → 更新记录 lists them all (`whatsnew.js`, shared by all of Bryan Woo's apps).
+Add an entry at the top of `js/releases.js` (version, date, and what changed in 简体 / 繁體 / English) and set `VERSION` in `sw.js` to `"v"` + that version (e.g. `v1.9.0`): the open app compares the two to know a newer version has arrived. New versions go in by themselves: at once when the app is opened or brought back, quietly in the background, or from an "update" bar while it is in use (never over a note being written, a selection or read-aloud). Settings → the version card shows the version and checks for a new one when tapped. After the update, the app shows the new entries once, and Settings → 更新记录 lists them all (`whatsnew.js`, shared by all of Bryan Woo's apps).
 
 ## Development
 
@@ -35,6 +35,10 @@ It's a static site with no build step:
 ```bash
 python3 -m http.server 8765
 ```
+
+`node test/update.js` checks, with the real service worker, that new versions arrive without closing the app (needs Playwright).
+
+`node test/sheet-scroll.js` checks that saving a note leaves the chapter where you were reading.
 
 After editing `js/strings/zhs.js` or `js/intro.js`, regenerate the 繁體 files (needs `pip install opencc-python-reimplemented`):
 

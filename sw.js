@@ -4,7 +4,9 @@
 // Cache Storage, so every cache name carries this app's prefix and only
 // caches with that prefix are ever deleted here.
 const PREFIX = "bible-";
-const VERSION = "v24";
+// Must be "v" + the app version at the top of js/releases.js: the open app compares
+// the two to tell whether a newly installed worker is a newer version than itself.
+const VERSION = "v1.9.1";
 const SHELL = `${PREFIX}shell-${VERSION}`;
 const DATA = `${PREFIX}data-v1`; // bump only when the text files change
 // Names used before the prefix (up to shell-v11 / data-v1). Nobody else on
@@ -40,7 +42,13 @@ const SHELL_FILES = [
 ];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(SHELL_FILES)).then(() => self.skipWaiting()));
+  // Straight from the server (not the browser's HTTP cache), so a new version is really new.
+  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(SHELL_FILES.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
+});
+
+// The page asks which version this worker is, to know whether it is newer than itself.
+self.addEventListener("message", (e) => {
+  if (e.data === "version") e.source?.postMessage({ version: VERSION });
 });
 
 async function moveLegacyData(keys) {

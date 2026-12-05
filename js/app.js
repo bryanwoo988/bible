@@ -58,7 +58,9 @@ function englishVersion() {
   return first ? first.id : null;
 }
 
+let renderGen = 0; // bumped on every chapter render and deliberate scroll
 async function render({ scrollTo, flash } = {}) {
+  renderGen++;
   const tab = activeTab();
   const { b, c } = tab;
   const book = BOOKS[b];
@@ -118,6 +120,7 @@ let searchHit = null; // { b, c, re }: search words to mark in the chapter opene
 let recordingHistory = true; // off until a brand-new user finishes the welcome screen
 
 function scrollReaderTo(v, flash = false) {
+  renderGen++; // a deliberate move: a closing sheet must not undo it
   suppressScrollSave = true;
   const el = v > 1 ? chapterEl.querySelector(`.v[data-v="${v}"]`) : null;
   if (el) el.scrollIntoView({ block: "start" });
@@ -403,7 +406,8 @@ document.addEventListener("keydown", (e) => {
 // Remember the top visible verse for the current tab and the reading history.
 let scrollTimer;
 window.addEventListener("scroll", () => {
-  if (suppressScrollSave || document.body.classList.contains("page-open")) return;
+  // An open sheet's keyboard can push the page; that is not the reader moving on.
+  if (suppressScrollSave || document.body.classList.contains("page-open") || !sheet.hidden) return;
   clearTimeout(scrollTimer);
   scrollTimer = setTimeout(() => {
     const v = topVisibleVerse();
@@ -1135,8 +1139,10 @@ document.addEventListener("visibilitychange", () => {
 const sheet = $("#sheet");
 const scrim = $("#scrim");
 let onSheetClose = null;
+let sheetAt = null; // where the page under the sheet was when it opened
 
 function openSheet(title, html, { tall = false, onClose = null } = {}) {
+  if (sheet.hidden) sheetAt = { y: window.scrollY, r: renderGen, p: pageGen };
   $("#sheet-title").textContent = title;
   $("#sheet-body").onclick = null; // drop the previous sheet's handler
   $("#sheet-body").innerHTML = html;
@@ -1150,12 +1156,32 @@ function openSheet(title, html, { tall = false, onClose = null } = {}) {
 }
 
 function closeSheet() {
+  if (sheet.contains(document.activeElement)) document.activeElement.blur();
   sheet.hidden = true;
   document.body.classList.remove("sheet-open");
   scrim.hidden = true;
   const cb = onSheetClose;
   onSheetClose = null;
   cb?.();
+  restoreUnderSheet();
+}
+
+/** On phones the keyboard of a note scrolls the page behind the sheet; put it back
+ *  where it was, unless the sheet took the reader somewhere else. */
+function restoreUnderSheet() {
+  const at = sheetAt;
+  sheetAt = null;
+  if (!at) return;
+  const back = () => {
+    if (!sheet.hidden || at.r !== renderGen || at.p !== pageGen || Math.abs(window.scrollY - at.y) < 2) return;
+    suppressScrollSave = true;
+    window.scrollTo(0, at.y);
+    requestAnimationFrame(() => (suppressScrollSave = false));
+  };
+  back();
+  // The keyboard closes with an animation and can move the page once more.
+  setTimeout(back, 120);
+  setTimeout(back, 450);
 }
 
 scrim.onclick = closeSheet;
@@ -1186,6 +1212,7 @@ const CHEVRON = '<svg viewBox="0 0 24 24" class="chev-r"><path d="M9 6l6 6-6 6"/
 function openPage(name, title, html, { back = null, actions = "" } = {}) {
   prayStop();
   pageRedraw = null;
+  here = null; // the page's opener sets it again if it can be reopened after an update
   pageGen++;
   view = name;
   if (NAV_OF[name] === "bible") bibleView = name;
@@ -1217,11 +1244,13 @@ function openPage(name, title, html, { back = null, actions = "" } = {}) {
 
 let readerScrollY = 0;
 let pageRedraw = null; // redraws the open page after a version change
+let here = null; // [page, ...args] of the open page, to reopen it after an update reloads the app
 let pageGen = 0; // bumped whenever a page opens, so late async work can tell it is stale
 
 function showReader() {
   prayStop();
   pageRedraw = null;
+  here = null;
   pageGen++;
   view = bibleView = "reader";
   pendingNewTab = false;
@@ -1713,6 +1742,129 @@ function deleteRangeNote(g) {
   }
 }
 
+/* ============================================================
+   New versions without closing the app
+   ------------------------------------------------------------
+   Checked when the app opens, every time you come back to it and every
+   30 minutes. A new version is put in right away when you have just
+   opened or come back to the app (and are not in the middle of something),
+   quietly when the app goes to the background, and otherwise offered with
+   a small "update" bar. Settings shows the version, when it was published
+   and whether a newer one is waiting; tap it to check now.
+   ============================================================ */
+
+const UPD = { reg: null, ready: false, checking: false, seen: Date.now(), applying: false };
+
+/** Never reload over a note being written, a text selection, read-aloud or an import. */
+function safeToReload() {
+  const a = document.activeElement;
+  return !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))
+    && sheet.hidden && !document.body.classList.contains("selecting")
+    && !tts.playing && !prayTts.playing && !$("#imp-ok")?.disabled;
+}
+
+function applyUpdate() {
+  if (UPD.applying) return;
+  UPD.applying = true;
+  try {
+    if (here) sessionStorage.setItem("bible.reopen", JSON.stringify(here));
+  } catch {}
+  location.reload();
+}
+
+/** After an update reloaded the app: back to the page that was open. */
+function reopenAfterUpdate() {
+  let at = null;
+  try {
+    at = JSON.parse(sessionStorage.getItem("bible.reopen"));
+    sessionStorage.removeItem("bible.reopen");
+  } catch {}
+  if (!Array.isArray(at)) return;
+  const [name, id, k] = at;
+  const topic = typeof id === "string" && prayTopic(id);
+  if (name === "pray") openPrayPage();
+  else if (name === "me") openMePage();
+  else if (name === "settings") openSettings();
+  else if (name === "topic" && topic) openPrayTopic(id);
+  else if (name === "focus" && topic && Number.isInteger(k) && topic.vs[k]) openPrayFocus(id, k);
+}
+
+function updateFound() {
+  if (UPD.ready) return;
+  UPD.ready = true;
+  // Just opened or came back, or not on screen: put it in now.
+  if (document.hidden ? safeToReload() : Date.now() - UPD.seen < 5000 && safeToReload()) return applyUpdate();
+  paintVer();
+  window.WhatsNew?.offerUpdate(applyUpdate);
+}
+
+const checkUpdate = () => UPD.reg?.update().catch(() => {});
+
+function watchForUpdates() {
+  if (!("serviceWorker" in navigator)) return;
+  const sw = navigator.serviceWorker;
+  const hadSW = !!sw.controller;
+  sw.register("sw.js", { updateViaCache: "none" }).then((r) => (UPD.reg = r)).catch((e) => console.warn("SW", e));
+  // A new worker took over: it is a new version only if it is not the one this page already is
+  // (the page itself may have come fresh from the server).
+  sw.addEventListener("message", (e) => {
+    if (e.data?.version && e.data.version !== "v" + APP_VERSION) updateFound();
+  });
+  sw.addEventListener("controllerchange", () => {
+    if (hadSW) sw.controller?.postMessage("version");
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      if (UPD.ready && safeToReload()) applyUpdate(); // going to the background: update unseen
+    } else {
+      UPD.seen = Date.now();
+      if (UPD.ready && safeToReload()) return applyUpdate(); // back with an update waiting: put it in now
+      checkUpdate();
+    }
+  });
+  setInterval(() => !document.hidden && checkUpdate(), 30 * 60e3);
+}
+
+/** Settings card: app version, when it was published, and whether it is the newest. */
+function verCard() {
+  const when = window.WhatsNew?.updatedAt?.() || RELEASES[0].date;
+  const st = UPD.ready ? `<span class="v-up">${t("upd.update")}</span>`
+    : UPD.checking ? `<span class="v-chk">${t("upd.checking")}</span>`
+    : `<span class="v-ok">✓ ${t("upd.latest")}</span>`;
+  return `<button class="verc" id="verc"><img src="icons/icon-192.png" alt="">
+    <span class="v-t"><b>${t("app.title")} v${esc(APP_VERSION)}</b><small>${esc(t("upd.published", { d: when }))}</small></span>${st}</button>`;
+}
+
+function paintVer() {
+  const el = $("#verc");
+  if (el) el.outerHTML = verCard();
+}
+
+document.addEventListener("click", (e) => {
+  if (e.target.closest("#verc")) checkNow();
+});
+
+async function checkNow() {
+  if (UPD.ready) return applyUpdate();
+  if (UPD.checking) return;
+  UPD.checking = true;
+  paintVer();
+  let coming = false;
+  try {
+    await Promise.race([UPD.reg?.update(), new Promise((r) => setTimeout(r, 8000))]);
+    coming = !!(UPD.reg?.installing || UPD.reg?.waiting);
+  } catch {}
+  if (coming) {
+    await new Promise((done) => {
+      const end = Date.now() + 10000;
+      const iv = setInterval(() => (UPD.ready || Date.now() > end) && (clearInterval(iv), done()), 200);
+    });
+  }
+  UPD.checking = false;
+  paintVer();
+  if (!UPD.ready) toast(navigator.onLine ? "✓ " + t("upd.none") : t("upd.offline"));
+}
+
 /* ---------- Prayer: Scripture by topic ---------- */
 
 const PRAY_ICON = {
@@ -1809,6 +1961,7 @@ function openPrayPage() {
         <span class="pr-n">${p.creed ? t("pray.creedFull") : t("pray.count", { n: p.vs.length })}</span></button>`).join("")}</div>`;
   }).join("");
   const body = openPage("pray", t("tab.pray"), `<p class="pr-intro">${t("pray.intro")}</p>${sections}`);
+  here = ["pray"];
   body.onclick = (e) => {
     const el = e.target.closest("[data-topic]");
     if (el) openPrayTopic(el.dataset.topic);
@@ -1820,6 +1973,7 @@ function openPrayTopic(id) {
   if (p.creed) return openCreed();
   const body = openPage("pray", prName(p), `<button class="pr-start" data-k="0">${PLAY_ICON}<span>${t("pray.start")}</span></button><div id="pr-list"></div>`,
     { back: { label: t("tab.pray"), onClick: openPrayPage }, actions: versionPill() });
+  here = ["topic", id];
   const list = $("#pr-list", body);
   const fill = async () => {
     const gen = pageGen;
@@ -1851,6 +2005,7 @@ function openPrayFocus(id, k, { autoplay = false } = {}) {
       <div class="pr-nav"><button data-act="prev"${k ? "" : " disabled"}>${t("pray.prev")}</button>
       <button class="next" data-act="next">${t(k === n - 1 ? "pray.done" : "pray.next")}</button></div></div>`,
     { back: { label: prName(p), onClick: () => openPrayTopic(id) } });
+  here = ["focus", id, k];
   const bm = $('[data-act="bm"]', body);
   const play = $('[data-act="play"]', body);
   const drawBm = () => {
@@ -1911,6 +2066,7 @@ function openCreed() {
     <div class="pr-v pr-creed"><div class="pr-ref"><span class="${isEn() ? "pr-re" : "pr-rz"}">${esc(title[0])}</span><span class="${isEn() ? "pr-rz" : "pr-re"}">${esc(title[1])}</span></div>
     ${lines}<div class="pr-src">${t("pray.creedSource")}</div></div>`,
     { back: { label: t("tab.pray"), onClick: openPrayPage } });
+  here = ["topic", "creed"];
   const btn = $('[data-act="play"]', body);
   const draw = () => (btn.innerHTML = prayTts.playing ? `${PAUSE_ICON}<span>${t("pray.stop")}</span>` : `${PLAY_ICON}<span>${t("nav.read")}</span>`);
   body.onclick = (e) => {
@@ -1961,6 +2117,7 @@ const LIB_TABS = ["notes", "marks", "bookmarks", "history"];
 /** 我的: notes, highlights, bookmarks and history on one page, one segment each. */
 function openMePage() {
   const body = openPage("me", t("tab.me"), "");
+  here = ["me"];
   const draw = () => {
     const cur = LIB_TABS.includes(state.settings.libTab) ? state.settings.libTab : "notes";
     body.innerHTML = `<div class="seg full" id="lib-seg" style="margin-bottom:6px">
@@ -2221,6 +2378,9 @@ function openSettings(focusImport = false) {
   const seg = (id, key, options) =>
     `<div class="seg" id="${id}">${options.map(([v, label]) => `<button data-v="${v}" class="${String(s[key]) === String(v) ? "on" : ""}">${label}</button>`).join("")}</div>`;
   const body = openPage("settings", t("set.title"), `
+    ${verCard()}
+    <div class="ver-links"><a href="#" id="whats-new">${t("whatsNew")}</a></div>
+
     <div class="set-title">界面语言 · LANGUAGE</div>
     <div class="set-group"><div class="set-row">
       <div class="seg full" id="ui-lang" style="flex:1">
@@ -2283,8 +2443,6 @@ function openSettings(focusImport = false) {
       <div class="hint">${t("share.scan")}</div>
       <div class="share-url">${esc(APP_URL.replace(/^https:\/\//, ""))}</div>
       <button class="btn primary" id="share-app">${t("share.btn")}</button>
-      <div class="ver-line">${t("set.version")} ${esc(window.WhatsNew?.label(RELEASES) || "v" + APP_VERSION)}<br>
-        <a href="#" id="whats-new">${t("whatsNew")}</a></div>
     </div>
 
     <div class="set-title">${t("set.data")}</div>
@@ -2297,6 +2455,7 @@ function openSettings(focusImport = false) {
       ${t("tip")}</p>
     <input type="file" id="file-version" accept=".json,application/json" hidden>
     <input type="file" id="file-backup" accept=".json,application/json" hidden>`);
+  here = ["settings"];
 
   $("#ui-lang", body).onclick = (e) => {
     const el = e.target.closest("[data-v]");
@@ -2545,17 +2704,14 @@ function refFromHash() {
     lang: () => ({ zhs: "zh", zht: "zht", en: "en" })[uiLang()] || "zh",
     isNewUser: () => firstRun,
   });
-  // A newer build on the server while the app is open: offer it.
-  window.WhatsNew?.watch();
   window.addEventListener("hashchange", () => {
     const r = refFromHash();
     if (!r) return;
     showReader();
     go(r.book, r.chapter, r.verse, { flash: !!r.verse });
   });
-  if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("sw.js").catch((e) => console.warn("SW", e));
-  }
+  reopenAfterUpdate();
+  watchForUpdates();
   // Make the default Chinese text available offline in the background.
   setTimeout(() => prefetchVersion(state.settings.zh), 3000);
 })();
