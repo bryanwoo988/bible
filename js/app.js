@@ -1713,6 +1713,108 @@ function deleteRangeNote(g) {
   }
 }
 
+/* ============================================================
+   New versions without closing the app
+   ------------------------------------------------------------
+   Checked when the app opens, every time you come back to it and every
+   30 minutes. A new version is put in right away when you have just
+   opened or come back to the app (and are not in the middle of something),
+   quietly when the app goes to the background, and otherwise offered with
+   a small "update" bar. Settings shows the version, when it was published
+   and whether a newer one is waiting; tap it to check now.
+   ============================================================ */
+
+const UPD = { reg: null, ready: false, checking: false, seen: Date.now(), applying: false };
+
+/** Never reload over a note being written, a text selection, read-aloud or an import. */
+function safeToReload() {
+  const a = document.activeElement;
+  return !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))
+    && sheet.hidden && !document.body.classList.contains("selecting")
+    && !tts.playing && !prayTts.playing && !$("#imp-ok")?.disabled;
+}
+
+function applyUpdate() {
+  if (UPD.applying) return;
+  UPD.applying = true;
+  location.reload();
+}
+
+function updateFound() {
+  if (UPD.ready) return;
+  UPD.ready = true;
+  // Just opened or came back, or not on screen: put it in now.
+  if (document.hidden ? safeToReload() : Date.now() - UPD.seen < 5000 && safeToReload()) return applyUpdate();
+  paintVer();
+  window.WhatsNew?.offerUpdate(applyUpdate);
+}
+
+const checkUpdate = () => UPD.reg?.update().catch(() => {});
+
+function watchForUpdates() {
+  if (!("serviceWorker" in navigator)) return;
+  const sw = navigator.serviceWorker;
+  const hadSW = !!sw.controller;
+  sw.register("sw.js", { updateViaCache: "none" }).then((r) => (UPD.reg = r)).catch((e) => console.warn("SW", e));
+  // A new worker took over: it is a new version only if it is not the one this page already is
+  // (the page itself may have come fresh from the server).
+  sw.addEventListener("message", (e) => {
+    if (e.data?.version && e.data.version !== "v" + APP_VERSION) updateFound();
+  });
+  sw.addEventListener("controllerchange", () => {
+    if (hadSW) sw.controller?.postMessage("version");
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      if (UPD.ready && safeToReload()) applyUpdate(); // going to the background: update unseen
+    } else {
+      UPD.seen = Date.now();
+      checkUpdate();
+    }
+  });
+  setInterval(() => !document.hidden && checkUpdate(), 30 * 60e3);
+}
+
+/** Settings card: app version, when it was published, and whether it is the newest. */
+function verCard() {
+  const when = window.WhatsNew?.updatedAt?.() || RELEASES[0].date;
+  const st = UPD.ready ? `<span class="v-up">${t("upd.update")}</span>`
+    : UPD.checking ? `<span class="v-chk">${t("upd.checking")}</span>`
+    : `<span class="v-ok">✓ ${t("upd.latest")}</span>`;
+  return `<button class="verc" id="verc"><img src="icons/icon-192.png" alt="">
+    <span class="v-t"><b>${t("app.title")} v${esc(APP_VERSION)}</b><small>${esc(t("upd.published", { d: when }))}</small></span>${st}</button>`;
+}
+
+function paintVer() {
+  const el = $("#verc");
+  if (el) el.outerHTML = verCard();
+}
+
+document.addEventListener("click", (e) => {
+  if (e.target.closest("#verc")) checkNow();
+});
+
+async function checkNow() {
+  if (UPD.checking) return;
+  if (UPD.ready) return applyUpdate();
+  UPD.checking = true;
+  paintVer();
+  let coming = false;
+  try {
+    await Promise.race([UPD.reg?.update(), new Promise((r) => setTimeout(r, 8000))]);
+    coming = !!(UPD.reg?.installing || UPD.reg?.waiting);
+  } catch {}
+  if (coming) {
+    await new Promise((done) => {
+      const end = Date.now() + 10000;
+      const iv = setInterval(() => (UPD.ready || Date.now() > end) && (clearInterval(iv), done()), 200);
+    });
+  }
+  UPD.checking = false;
+  paintVer();
+  if (!UPD.ready) toast(navigator.onLine ? "✓ " + t("upd.none") : t("upd.offline"));
+}
+
 /* ---------- Prayer: Scripture by topic ---------- */
 
 const PRAY_ICON = {
@@ -2221,6 +2323,9 @@ function openSettings(focusImport = false) {
   const seg = (id, key, options) =>
     `<div class="seg" id="${id}">${options.map(([v, label]) => `<button data-v="${v}" class="${String(s[key]) === String(v) ? "on" : ""}">${label}</button>`).join("")}</div>`;
   const body = openPage("settings", t("set.title"), `
+    ${verCard()}
+    <div class="ver-links"><a href="#" id="whats-new">${t("whatsNew")}</a></div>
+
     <div class="set-title">界面语言 · LANGUAGE</div>
     <div class="set-group"><div class="set-row">
       <div class="seg full" id="ui-lang" style="flex:1">
@@ -2283,8 +2388,6 @@ function openSettings(focusImport = false) {
       <div class="hint">${t("share.scan")}</div>
       <div class="share-url">${esc(APP_URL.replace(/^https:\/\//, ""))}</div>
       <button class="btn primary" id="share-app">${t("share.btn")}</button>
-      <div class="ver-line">${t("set.version")} ${esc(window.WhatsNew?.label(RELEASES) || "v" + APP_VERSION)}<br>
-        <a href="#" id="whats-new">${t("whatsNew")}</a></div>
     </div>
 
     <div class="set-title">${t("set.data")}</div>
@@ -2545,17 +2648,13 @@ function refFromHash() {
     lang: () => ({ zhs: "zh", zht: "zht", en: "en" })[uiLang()] || "zh",
     isNewUser: () => firstRun,
   });
-  // A newer build on the server while the app is open: offer it.
-  window.WhatsNew?.watch();
   window.addEventListener("hashchange", () => {
     const r = refFromHash();
     if (!r) return;
     showReader();
     go(r.book, r.chapter, r.verse, { flash: !!r.verse });
   });
-  if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("sw.js").catch((e) => console.warn("SW", e));
-  }
+  watchForUpdates();
   // Make the default Chinese text available offline in the background.
   setTimeout(() => prefetchVersion(state.settings.zh), 3000);
 })();
