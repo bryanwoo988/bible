@@ -3,6 +3,46 @@
 // once, and Settings → "What's new" lists them all (whatsnew.js).
 export const RELEASES = [
   {
+    v: "1.8.0", date: "2026-12-05",
+    notes: {
+      zh: [
+        "新增「祷告」：按需要分成 17 个主题（如忧虑不安、医治、寻求引导、为家人、为教会、为国家），每个主题有几段祷告经文，中英对照，并标出是哪个译本",
+        "点「逐段默念」可以一次看一段、大字显示，能朗读、加书签，或点「看上下文」打开那一章",
+        "「祷告」里也有主祷文和使徒信经全文，可以朗读",
+        "笔记、画线、书签和历史合并到新的「我的」页面，在上方分页切换，也可以左右滑动；下次打开会停在你上次看的那一页",
+        "底部导航改成：内容、祷告、我的、设定",
+      ],
+      zht: [
+        "新增「禱告」：按需要分成 17 個主題（如憂慮不安、醫治、尋求引導、為家人、為教會、為國家），每個主題有幾段禱告經文，中英對照，並標出是哪個譯本",
+        "點「逐段默唸」可以一次看一段、大字顯示，能朗讀、加書籤，或點「看上下文」打開那一章",
+        "「禱告」裡也有主禱文和使徒信經全文，可以朗讀",
+        "筆記、畫線、書籤和歷史合併到新的「我的」頁面，在上方分頁切換，也可以左右滑動；下次打開會停在你上次看的那一頁",
+        "底部導覽改成：內容、禱告、我的、設定",
+      ],
+      en: [
+        "New Pray tab: 17 topics for what you need (such as anxiety, healing, guidance, family, the church, our nation), each with passages to pray, side by side in Chinese and English and labelled with their version",
+        "\u201cPray through\u201d shows one passage at a time in large text; you can listen to it, bookmark it, or open the chapter with \u201cIn context\u201d",
+        "Pray also has the Lord's Prayer and the full Apostles' Creed, which can be read aloud",
+        "Notes, highlights, bookmarks and history are now together under Mine: switch with the buttons at the top or by swiping, and it opens where you left off",
+        "The bottom bar is now: Bible, Pray, Mine, Settings",
+      ],
+    },
+  },
+  {
+    v: "1.7.1", date: "2026-12-05",
+    notes: {
+      zh: [
+        "修好：在底部导航栏连点两下同一个按钮，画面不会再放大；其他按钮连点也不会放大，经文仍然可以用两指放大",
+      ],
+      zht: [
+        "修好：在底部導覽列連點兩下同一個按鈕，畫面不會再放大；其他按鈕連點也不會放大，經文仍然可以用兩指放大",
+      ],
+      en: [
+        "Fixed: tapping the same button in the bottom bar twice no longer zooms the page, and neither does tapping other buttons twice; you can still pinch to zoom the text",
+      ],
+    },
+  },
+  {
     v: "1.7.0", date: "2026-11-18",
     notes: {
       zh: [
