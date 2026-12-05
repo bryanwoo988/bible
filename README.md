@@ -38,6 +38,8 @@ python3 -m http.server 8765
 
 `node test/update.js` checks, with the real service worker, that new versions arrive without closing the app (needs Playwright).
 
+`node test/sheet-scroll.js` checks that saving a note leaves the chapter where you were reading.
+
 After editing `js/strings/zhs.js` or `js/intro.js`, regenerate the 繁體 files (needs `pip install opencc-python-reimplemented`):
 
 ```bash

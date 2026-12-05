@@ -3,6 +3,20 @@
 // once, and Settings → "What's new" lists them all (whatsnew.js).
 export const RELEASES = [
   {
+    v: "1.9.1", date: "2026-12-06",
+    notes: {
+      zh: [
+        "修正：在 iPhone 上为几个字写笔记并存好后，经文不会再跳到下面的经节，会停在你原来读的地方",
+      ],
+      zht: [
+        "修正：在 iPhone 上為幾個字寫筆記並存好後，經文不會再跳到下面的經節，會停在你原來讀的地方",
+      ],
+      en: [
+        "Fixed: on iPhone, saving a note no longer leaves the chapter scrolled to a later verse; you stay where you were reading",
+      ],
+    },
+  },
+  {
     v: "1.9.0", date: "2026-12-05",
     notes: {
       zh: [

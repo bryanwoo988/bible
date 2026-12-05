@@ -58,7 +58,9 @@ function englishVersion() {
   return first ? first.id : null;
 }
 
+let renderGen = 0; // bumped on every chapter render and deliberate scroll
 async function render({ scrollTo, flash } = {}) {
+  renderGen++;
   const tab = activeTab();
   const { b, c } = tab;
   const book = BOOKS[b];
@@ -118,6 +120,7 @@ let searchHit = null; // { b, c, re }: search words to mark in the chapter opene
 let recordingHistory = true; // off until a brand-new user finishes the welcome screen
 
 function scrollReaderTo(v, flash = false) {
+  renderGen++; // a deliberate move: a closing sheet must not undo it
   suppressScrollSave = true;
   const el = v > 1 ? chapterEl.querySelector(`.v[data-v="${v}"]`) : null;
   if (el) el.scrollIntoView({ block: "start" });
@@ -403,7 +406,8 @@ document.addEventListener("keydown", (e) => {
 // Remember the top visible verse for the current tab and the reading history.
 let scrollTimer;
 window.addEventListener("scroll", () => {
-  if (suppressScrollSave || document.body.classList.contains("page-open")) return;
+  // An open sheet's keyboard can push the page; that is not the reader moving on.
+  if (suppressScrollSave || document.body.classList.contains("page-open") || !sheet.hidden) return;
   clearTimeout(scrollTimer);
   scrollTimer = setTimeout(() => {
     const v = topVisibleVerse();
@@ -1135,8 +1139,10 @@ document.addEventListener("visibilitychange", () => {
 const sheet = $("#sheet");
 const scrim = $("#scrim");
 let onSheetClose = null;
+let sheetAt = null; // where the page under the sheet was when it opened
 
 function openSheet(title, html, { tall = false, onClose = null } = {}) {
+  if (sheet.hidden) sheetAt = { y: window.scrollY, r: renderGen, p: pageGen };
   $("#sheet-title").textContent = title;
   $("#sheet-body").onclick = null; // drop the previous sheet's handler
   $("#sheet-body").innerHTML = html;
@@ -1150,12 +1156,32 @@ function openSheet(title, html, { tall = false, onClose = null } = {}) {
 }
 
 function closeSheet() {
+  if (sheet.contains(document.activeElement)) document.activeElement.blur();
   sheet.hidden = true;
   document.body.classList.remove("sheet-open");
   scrim.hidden = true;
   const cb = onSheetClose;
   onSheetClose = null;
   cb?.();
+  restoreUnderSheet();
+}
+
+/** On phones the keyboard of a note scrolls the page behind the sheet; put it back
+ *  where it was, unless the sheet took the reader somewhere else. */
+function restoreUnderSheet() {
+  const at = sheetAt;
+  sheetAt = null;
+  if (!at) return;
+  const back = () => {
+    if (!sheet.hidden || at.r !== renderGen || at.p !== pageGen || Math.abs(window.scrollY - at.y) < 2) return;
+    suppressScrollSave = true;
+    window.scrollTo(0, at.y);
+    requestAnimationFrame(() => (suppressScrollSave = false));
+  };
+  back();
+  // The keyboard closes with an animation and can move the page once more.
+  setTimeout(back, 120);
+  setTimeout(back, 450);
 }
 
 scrim.onclick = closeSheet;
