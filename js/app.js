@@ -23,8 +23,10 @@ const ICON = {
   folder: '<svg viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></svg>',
   inbox: '<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>',
   drag: '<svg viewBox="0 0 24 24"><path d="M5 8h14M5 12h14M5 16h14"/></svg>',
+  sort: '<svg viewBox="0 0 24 24"><path d="M7 4v16m-3-3 3 3 3-3M17 20V4m-3 3 3-3 3 3"/></svg>',
   more: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>',
   chevron: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
+  chevronDown: '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>',
 };
 
 const trad = () => uiLang() === "zht" || (uiLang() === "zhs" && state.settings.zh === "cuvt");
@@ -2202,20 +2204,26 @@ function editSideNote(el) {
   ta.setSelectionRange(ta.value.length, ta.value.length);
 }
 
+/* Which passages a topic shows, and in what order (kept while the app is open). */
+const prayView = { show: "all", sort: "order" };
+const PRAY_SHOWS = ["all", "notes", "nonotes", "answered"];
+const PRAY_SORTS = ["order", "noteNew", "noteOld"];
+
 function openPrayTopic(id) {
   const p = prayTopic(id);
   if (!p) return openPrayPage();
   if (p.creed) return openCreed();
   const more = p.custom ? `<button class="page-more" id="topic-more" aria-label="${t("pray.editTopic")}">${ICON.more}</button>` : "";
   const body = openPage("pray", prName(p), `<button class="pr-start" data-k="0"${p.vs.length ? "" : " hidden"}>${PLAY_ICON}<span>${t("pray.start")}</span></button>
+    <div class="pr-filter" id="pr-filter" hidden></div>
     <div id="pr-list"></div><div id="pr-mine" class="pr-mine"></div>
     <form class="fav-form pr-addf"><input id="pr-ref" placeholder="${t("fav.addPh")}" enterkeyhint="done" autocomplete="off">
       <button class="btn primary">${t("fav.add")}</button></form>`,
     { back: { label: t("tab.pray"), onClick: openPrayPage }, actions: versionPill() + more });
   here = ["topic", id];
   $("#topic-more")?.addEventListener("click", () => openTopicEdit(id));
-  const card = (r, k, html) => `<div class="pr-v" role="button" tabindex="0" data-k="${k}"${r.mine ? ` data-id="${rKey(r)}"` : ""}>
-      <div class="pr-ref">${r.mine ? `<span class="drag" aria-label="${t("fav.drag")}">${ICON.drag}</span>` : ""}${prRefs(r)}</div>${html}
+  const card = (r, k, html, fixed) => `<div class="pr-v" role="button" tabindex="0" data-k="${k}"${r.mine ? ` data-id="${rKey(r)}"` : ""}>
+      <div class="pr-ref">${r.mine && !fixed ? `<span class="drag" aria-label="${t("fav.drag")}">${ICON.drag}</span>` : ""}${prRefs(r)}</div>${html}
       <div class="pr-foot">${r.mine ? `<span class="pr-tag">${t("pray.mineTag")}</span><button class="pr-rm" data-rm="${k}" aria-label="${t("pray.remove")}">${ICON.trash}</button>` : ""}
         <button class="pr-save${isSaved(rKey(r)) ? " on" : ""}" data-save="${k}" aria-label="${t("act.bookmark")}">${PRAY_ICON.bookmark}</button></div>
       <div class="pr-sn" data-sn="${snKey(id, r)}">${snHTML(snKey(id, r))}</div></div>`;
@@ -2226,6 +2234,34 @@ function openPrayTopic(id) {
     const rows = await Promise.all(cur.vs.map((r) => passageData(r).then((d) => d.html, loadErrorHTML)));
     if (gen !== pageGen) return;
     $(".pr-start", body).hidden = !cur.vs.length;
+    // Filter and sort by 小记; the cards keep their own number (data-k) for taps.
+    const note = (r) => state.pray.notes[snKey(id, r)];
+    const test = { all: () => true, notes: (r) => note(r), nonotes: (r) => !note(r), answered: (r) => note(r)?.done };
+    const fb = $("#pr-filter", body);
+    fb.hidden = cur.vs.length < 3;
+    fb.innerHTML = `<div class="pr-chips">${PRAY_SHOWS.map((f) => `<button class="chip${prayView.show === f ? " on" : ""}" data-show="${f}">${t("pray.f." + f)}<span class="n">${cur.vs.filter(test[f]).length}</span></button>`).join("")}</div>
+      <label class="pr-sort${prayView.sort !== "order" ? " on" : ""}">${ICON.sort}<select id="pr-sort" aria-label="${t("pray.sortBy")}">
+        ${PRAY_SORTS.map((o) => `<option value="${o}"${prayView.sort === o ? " selected" : ""}>${t("pray.s." + o)}</option>`).join("")}</select>${ICON.chevronDown}</label>`;
+    $("#pr-sort", fb).onchange = (e) => {
+      prayView.sort = e.target.value;
+      fill();
+    };
+    const plain = prayView.show === "all" && prayView.sort === "order";
+    if (!plain || fb.hidden) {
+      let ks = cur.vs.map((r, k) => k).filter((k) => fb.hidden || test[prayView.show](cur.vs[k]));
+      if (prayView.sort !== "order" && !fb.hidden) {
+        // Passages without a 小记 go last, in their own order.
+        const when = (k) => note(cur.vs[k])?.t;
+        const dir = prayView.sort === "noteNew" ? -1 : 1;
+        ks = ks.sort((a, z) => (when(a) && when(z) ? dir * (when(a) - when(z)) : when(a) ? -1 : when(z) ? 1 : a - z));
+      }
+      if (!fb.hidden) {
+        $("#pr-list", body).innerHTML = ks.map((k) => card(cur.vs[k], k, rows[k], true)).join("")
+          || `<div class="empty-state">${t("pray.f.none")}</div>`;
+        $("#pr-mine", body).innerHTML = "";
+        return;
+      }
+    }
     const own = cur.vs.filter((r) => !r.mine).length;
     $("#pr-list", body).innerHTML = cur.vs.slice(0, own).map((r, k) => card(r, k, rows[k])).join("")
       || (cur.custom && !cur.vs.length ? `<div class="empty-state">${t("pray.emptyTopic")}</div>` : "");
@@ -2239,6 +2275,12 @@ function openPrayTopic(id) {
   });
   pageRedraw = fill;
   body.onclick = (e) => {
+    const show = e.target.closest("[data-show]")?.dataset.show;
+    if (show) {
+      prayView.show = show;
+      return fill();
+    }
+    if (e.target.closest(".pr-filter")) return;
     const sn = e.target.closest(".pr-sn");
     if (sn) {
       if (e.target.closest("[data-sn-edit]")) editSideNote(sn);

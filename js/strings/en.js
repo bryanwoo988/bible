@@ -272,4 +272,13 @@ export default {
   "undo": "Undo",
   "undone": "Restored",
   "fav.folderDeleted": "Deleted folder “{name}”",
+  "pray.f.all": "All",
+  "pray.f.notes": "With notes",
+  "pray.f.nonotes": "No notes",
+  "pray.f.answered": "Answered",
+  "pray.f.none": "No passages here",
+  "pray.sortBy": "Sort",
+  "pray.s.order": "Original order",
+  "pray.s.noteNew": "Notes: newest first",
+  "pray.s.noteOld": "Notes: oldest first",
 };

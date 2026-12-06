@@ -272,4 +272,13 @@ export default {
   "undo": "撤销",
   "undone": "已恢复",
   "fav.folderDeleted": "已删除文件夹「{name}」",
+  "pray.f.all": "全部",
+  "pray.f.notes": "有小记",
+  "pray.f.nonotes": "没小记",
+  "pray.f.answered": "已蒙应允",
+  "pray.f.none": "没有符合的经文",
+  "pray.sortBy": "排序",
+  "pray.s.order": "原本顺序",
+  "pray.s.noteNew": "小记：新到旧",
+  "pray.s.noteOld": "小记：旧到新",
 };

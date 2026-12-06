@@ -1,0 +1,92 @@
+// 祷告 topic: show all / with 小记 / without / 已蒙应允, and sort by the 小记's date.
+// Run: node test/pray-filter.js [shots-dir]
+const { chromium, devices } = require("playwright");
+const { spawn } = require("child_process");
+const path = require("path");
+
+const PORT = 8779;
+const root = path.join(__dirname, "..");
+const shots = process.argv[2];
+let failed = 0;
+const check = (ok, msg) => { console.log((ok ? "ok   " : "FAIL ") + msg); if (!ok) failed++; };
+
+(async () => {
+  const srv = spawn("python3", ["-m", "http.server", String(PORT)], { cwd: root, stdio: "ignore" });
+  await new Promise((r) => setTimeout(r, 800));
+  const b = await chromium.launch();
+  const errors = [];
+  try {
+    const ctx = await b.newContext({ ...devices["iPhone 13"], serviceWorkers: "block" });
+    await ctx.addInitScript(() => {
+      if (sessionStorage.s) return;
+      sessionStorage.s = 1;
+      localStorage.clear();
+      localStorage.setItem("bible.settings", JSON.stringify({ onboarded: true, ui: "zhs", zh: "cuv", en: "niv", listen: false }));
+      localStorage.setItem("bible.seenVersion", "9.9.9");
+      localStorage.setItem("bible.history", JSON.stringify([{ b: 42, c: 3, v: 1, t: Date.now() }]));
+    });
+    const p = await ctx.newPage();
+    p.on("pageerror", (e) => errors.push(e.message));
+    const shot = (name) => shots && p.screenshot({ path: path.join(shots, name) });
+    const shown = () => p.$$eval("#pr-list .pr-v, #pr-mine .pr-v", (els) => els.map((e) => Number(e.dataset.k)));
+    await p.goto(`http://localhost:${PORT}/index.html`);
+    await p.waitForTimeout(800);
+    while (await p.$(".wn-ok")) { await p.click(".wn-ok"); await p.waitForTimeout(200); }
+    await p.click('[data-nav="pray"]');
+    await p.click('[data-topic="anxiety"]');
+    await p.waitForSelector('.pr-v[data-k="5"] .t');
+    const all = await shown();
+    check(all.length === 6 && (await p.isVisible("#pr-filter")), "6 passages, filter row shown");
+
+    // 小记 on passages 3 (oldest), 0, then 4 (answered)
+    const note = async (k, text, done) => {
+      await p.click(`.pr-v[data-k="${k}"] [data-sn-edit]`);
+      await p.fill(`.pr-v[data-k="${k}"] .pr-sn textarea`, text);
+      if (done) await p.check(`.pr-v[data-k="${k}"] .pr-sn input[type=checkbox]`);
+      await p.click(`.pr-v[data-k="${k}"] [data-sn-save]`);
+      await p.waitForTimeout(30);
+    };
+    await note(3, "第一条");
+    await note(0, "第二条");
+    await note(4, "第三条", true);
+    await p.click('[data-show="all"]'); // redraw the counts
+    const count = (f) => p.textContent(`[data-show="${f}"] .n`);
+    check((await count("all")) === "6" && (await count("notes")) === "3" && (await count("nonotes")) === "3" && (await count("answered")) === "1", "chips count 6 / 3 / 3 / 1");
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await p.waitForTimeout(300);
+    await shot("q1-all.png");
+
+    await p.click('[data-show="notes"]');
+    check((await shown()).join() === "0,3,4", "有小记: " + (await shown()).join());
+    await p.selectOption("#pr-sort", "noteNew");
+    check((await shown()).join() === "4,0,3", "小记 新到旧: " + (await shown()).join());
+    await p.selectOption("#pr-sort", "noteOld");
+    check((await shown()).join() === "3,0,4", "小记 旧到新: " + (await shown()).join());
+    await p.waitForTimeout(300);
+    await shot("q2-notes-old.png");
+    await p.click('[data-show="nonotes"]');
+    check((await shown()).join() === "1,2,5", "没小记: " + (await shown()).join());
+    await p.click('[data-show="answered"]');
+    check((await shown()).join() === "4", "已蒙应允: " + (await shown()).join());
+    await p.waitForTimeout(300);
+    await shot("q3-answered.png");
+
+    // A card still opens its own passage
+    await p.click('.pr-v[data-k="4"] .pr-z');
+    await p.waitForSelector("#pr-text .t");
+    check((await p.textContent("#page-title")) === "5 / 6", "tapping a filtered card opens that passage");
+    // The choice stays while the app is open; 全部 + 原本顺序 is the normal page
+    await p.click("#page-back");
+    await p.waitForSelector("#pr-filter");
+    check((await shown()).join() === "4", "the filter stays when coming back");
+    await p.click('[data-show="all"]');
+    await p.selectOption("#pr-sort", "order");
+    check((await shown()).join() === "0,1,2,3,4,5", "全部 + 原本顺序 shows the topic as before");
+    check(!errors.length, "no JS errors " + JSON.stringify(errors));
+  } finally {
+    await b.close();
+    srv.kill();
+  }
+  console.log(failed ? `${failed} FAILED` : "ALL PASSED");
+  process.exit(failed ? 1 : 0);
+})();

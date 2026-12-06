@@ -272,4 +272,13 @@ export default {
   "undo": "撤銷",
   "undone": "已恢復",
   "fav.folderDeleted": "已刪除資料夾「{name}」",
+  "pray.f.all": "全部",
+  "pray.f.notes": "有小記",
+  "pray.f.nonotes": "沒小記",
+  "pray.f.answered": "已蒙應允",
+  "pray.f.none": "沒有符合的經文",
+  "pray.sortBy": "排序",
+  "pray.s.order": "原本順序",
+  "pray.s.noteNew": "小記：新到舊",
+  "pray.s.noteOld": "小記：舊到新",
 };
