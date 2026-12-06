@@ -3,6 +3,44 @@
 // once, and Settings → "What's new" lists them all (whatsnew.js).
 export const RELEASES = [
   {
+    v: "1.10.0", date: "2026-12-06",
+    notes: {
+      zh: [
+        "「书签」升级成「收藏」，可以分文件夹：自己建立文件夹、改名、删除，文件夹和里面的经文都能按住 ≡ 拖动排列",
+        "「祷告」的每张经文卡片右下角多了书签图标，点一下就能选要收藏到哪个文件夹（可以放好几个）；读经页选好经文后按「收藏」也一样",
+        "在文件夹里可以直接输入经文加进去，例如「约3:16」或「腓4:6-7」，也可以把经文移出",
+        "以前的书签都在「未分类」里，一个都不会少",
+        "「我的」的笔记、画线、收藏、历史分页移到下方，就在底部导航上面，手指更容易按到",
+        "「祷告」的经文也可以长按选几个字来画线或写笔记（不用整段），和读经页是同一份：在祷告页画的，打开那一章也看得到；笔记会显示在经文下面",
+        "祷告读过的经文会记在「我的 → 历史」，前面有祷告图标，例如「忧虑不安 · 彼得前书 5:7」，点一下就回到那一段",
+        "「看上下文」直接在同一页展开前后几节，祷告的经文留在中间；按「收起」收回，想看整章就点「读整章」",
+        "「朗读」改成和其他按钮一样的普通按钮",
+      ],
+      zht: [
+        "「書籤」升級成「收藏」，可以分資料夾：自己建立資料夾、改名、刪除，資料夾和裡面的經文都能按住 ≡ 拖動排列",
+        "「禱告」的每張經文卡片右下角多了書籤圖示，點一下就能選要收藏到哪個資料夾（可以放好幾個）；讀經頁選好經文後按「收藏」也一樣",
+        "在資料夾裡可以直接輸入經文加進去，例如「約3:16」或「腓4:6-7」，也可以把經文移出",
+        "以前的書籤都在「未分類」裡，一個都不會少",
+        "「我的」的筆記、畫線、收藏、歷史分頁移到下方，就在底部導覽上面，手指更容易按到",
+        "「禱告」的經文也可以長按選幾個字來畫線或寫筆記（不用整段），和讀經頁是同一份：在禱告頁畫的，打開那一章也看得到；筆記會顯示在經文下面",
+        "禱告讀過的經文會記在「我的 → 歷史」，前面有禱告圖示，例如「憂慮不安 · 彼得前書 5:7」，點一下就回到那一段",
+        "「看上下文」直接在同一頁展開前後幾節，禱告的經文留在中間；按「收起」收回，想看整章就點「讀整章」",
+        "「朗讀」改成和其他按鈕一樣的普通按鈕",
+      ],
+      en: [
+        "Bookmarks are now Saved, with folders: create, rename and delete your own folders, and hold ≡ to drag folders and verses into the order you want",
+        "Every passage card in Pray has a bookmark icon at the bottom right: tap it to choose which folders to save it in (as many as you like). Selecting verses in the Bible and tapping “Save” works the same way",
+        "Inside a folder, type a reference such as “John 3:16” or “Phil 4:6-7” to add it, or remove verses you no longer need",
+        "Your earlier bookmarks are all in Unsorted",
+        "The Notes, Highlights, Saved and History tabs in Mine are now at the bottom, just above the navigation, where your thumb reaches them",
+        "In Pray you can now press and hold to select a few words and highlight them or add a note, just like in the Bible; they are the same marks, so they show in the chapter too, and notes appear under the passage",
+        "Passages you pray are listed in Mine → History with a prayer icon, such as “Anxiety · 1 Peter 5:7”; tap one to go back to it",
+        "“Context” now opens the verses around a passage right on the same page, with the passage in the middle; “Hide” folds them away, and “Read the whole chapter” opens it",
+        "“Listen” is now an ordinary button like the others",
+      ],
+    },
+  },
+  {
     v: "1.9.1", date: "2026-12-06",
     notes: {
       zh: [

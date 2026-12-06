@@ -5,13 +5,14 @@ A simple bilingual (Chinese / English) Bible app that installs on a phone's home
 ## Features
 
 - **中英对照**: each verse shows one line of Chinese, then one line of English, or one language only (经文显示)
-- **底部导航**: 内容 (book list → chapters → reading), 祷告, 我的 (笔记 · 画线 · 书签 · 历史), 设定
-- **祷告**: Scripture to pray with, in 17 topics (`js/prayers.js` keeps only the references; the text comes from the chosen versions, labelled with each version's name), a one-passage-at-a-time "pray through" mode with read-aloud, and the Lord's Prayer and Apostles' Creed (English: © 1988 English Language Liturgical Consultation)
+- **底部导航**: 内容 (book list → chapters → reading), 祷告, 我的 (笔记 · 画线 · 收藏 · 历史, tabs at the bottom), 设定
+- **祷告**: Scripture to pray with, in 17 topics (`js/prayers.js` keeps only the references; the text comes from the chosen versions, labelled with each version's name), a one-passage-at-a-time "pray through" mode with read-aloud, word highlights and notes (shared with the reader), the verses around a passage shown in place, prayer visits in 历史, and the Lord's Prayer and Apostles' Creed (English: © 1988 English Language Liturgical Consultation)
 - **内容**: large Old/New Testament book list, big chapter buttons, "continue reading", recent passages, reference search (`约3:16`, `John 3:16`, `1co13`) and keyword search (`神爱世人`, `faith hope`) with the words highlighted, results grouped by book, and the words marked in the opened chapter
 - **多分页**: keep several passages open (sermon text plus cross-references), switch with one tap, press and hold to reorder
 - **朗读**: read-aloud mode switch in the header. When on, tap a verse to listen from there; the player has a progress bar, speed control and voice choice, and continues into the next chapter. When off, tapping verses selects them for marking
-- **标记**: press and hold to select any words, even across verses, then highlight or underline in 5 colours, add a note, copy or bookmark; whole verses can be marked too
+- **标记**: press and hold to select any words, even across verses, then highlight or underline in 5 colours, add a note, copy or save; whole verses can be marked too
 - **导读**: an introduction to every book in Chinese and English (author, date, theme, summary, key verse, outline)
+- **收藏** (under 我的): save verses and prayer passages into your own folders (create, rename, delete, drag to reorder, add a verse by typing its reference); old bookmarks are in 未分类
 - **历史** (under 我的): a reading log by date and time, showing book, chapter and verse
 - **界面语言**: English, 简体中文 or 繁體中文, chosen on first launch
 - **设定**: font size, light/dark mode, versions, read-aloud voices, backup and restore
@@ -39,6 +40,10 @@ python3 -m http.server 8765
 `node test/update.js` checks, with the real service worker, that new versions arrive without closing the app (needs Playwright).
 
 `node test/sheet-scroll.js` checks that saving a note leaves the chapter where you were reading.
+
+`node test/pray-marks.js` checks marking words and notes on the prayer page, prayer history and context in place.
+
+`node test/folders.js` checks 收藏: saving into folders, creating, renaming, reordering and deleting them, and old bookmarks moving to 未分类.
 
 After editing `js/strings/zhs.js` or `js/intro.js`, regenerate the 繁體 files (needs `pip install opencc-python-reimplemented`):
 

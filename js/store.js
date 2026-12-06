@@ -37,9 +37,19 @@ export const state = {
   ranges: load("ranges", {}),
   rnotes: load("rnotes", {}), // group id -> { text, t } (note on a text selection)
   notes: load("notes", {}), // "b.c.v" -> { text, t }
-  bookmarks: load("bookmarks", {}), // "b.c.v" -> t
+  // 收藏: folders of saved passages, in the user's order. The first is always
+  // 未分类 (id "inbox", no name). Items are "b.c.v" or "b.c.v-to" for a passage.
+  folders: loadFolders(),
   history: load("history", []), // [{ b, c, v, t }] newest first
 };
+
+/** Folders, or the bookmarks of versions before 1.10.0 as the 未分类 folder. */
+function loadFolders() {
+  const f = load("folders", null);
+  if (Array.isArray(f) && f[0]?.id === "inbox") return f;
+  const bm = load("bookmarks", {});
+  return [{ id: "inbox", name: "", items: Object.keys(bm).sort((a, z) => bm[z] - bm[a]) }];
+}
 
 const validTab = (t) => t && Number.isInteger(t.b) && t.b >= 0 && t.b < 66 && Number.isInteger(t.c) && t.c >= 1;
 if (Array.isArray(state.tabs)) state.tabs = state.tabs.filter(validTab);
@@ -59,6 +69,15 @@ export const parseKey = (k) => {
   return { b, c, v };
 };
 
+/* ---------- 收藏 ---------- */
+export const itemKey = (b, c, v, to = v) => (to > v ? `${b}.${c}.${v}-${to}` : `${b}.${c}.${v}`);
+export const parseItem = (k) => {
+  const [a, to] = k.split("-");
+  const p = parseKey(a);
+  return { ...p, to: to ? Number(to) : p.v };
+};
+export const isSaved = (k) => state.folders.some((f) => f.items.includes(k));
+
 /* ---------- History ---------- */
 const MERGE_MS = 30 * 60 * 1000;
 const MAX_HISTORY = 1000;
@@ -66,11 +85,23 @@ const MAX_HISTORY = 1000;
 export function recordHistory(b, c, v) {
   const now = Date.now();
   const last = state.history[0];
-  if (last && last.b === b && last.c === c && now - last.t < MERGE_MS) {
+  if (last && !last.p && last.b === b && last.c === c && now - last.t < MERGE_MS) {
     last.v = v;
     last.t = now;
   } else {
     state.history.unshift({ b, c, v, t: now });
+    if (state.history.length > MAX_HISTORY) state.history.length = MAX_HISTORY;
+  }
+  persist("history");
+}
+
+/** A passage prayed on the prayer page: topic id p, passage number k. */
+export function recordPrayer(p, k, r) {
+  const now = Date.now();
+  const last = state.history[0];
+  if (last && last.p === p && last.k === k && now - last.t < MERGE_MS) last.t = now;
+  else {
+    state.history.unshift({ b: r.b, c: r.c, v: r.v, to: r.to, p, k, t: now });
     if (state.history.length > MAX_HISTORY) state.history.length = MAX_HISTORY;
   }
   persist("history");
@@ -117,7 +148,9 @@ export function exportBackup() {
     ranges: state.ranges,
     rnotes: state.rnotes,
     notes: state.notes,
-    bookmarks: state.bookmarks,
+    folders: state.folders,
+    // For older versions of the app, which only know bookmarks.
+    bookmarks: Object.fromEntries(state.folders.flatMap((f) => f.items).map((k) => [k.split("-")[0], 1])),
     history: state.history,
     tabs: state.tabs,
     settings: state.settings,
@@ -135,6 +168,11 @@ const okColor = (c) => c === undefined || COLORS.includes(c);
 const okTime = (n) => Number.isFinite(n) && n >= 0;
 const okNote = (n) => isObj(n) && typeof n.text === "string" && okTime(n.t);
 const okMark = (m) => isObj(m) && okColor(m.hl) && okColor(m.ul) && (m.hl || m.ul) && (m.t === undefined || okTime(m.t));
+const okItem = (k) => {
+  if (typeof k !== "string" || !/^\d+\.\d+\.\d+(-\d+)?$/.test(k)) return false;
+  const { b, c, v, to } = parseItem(k);
+  return okPlace(b, c, v) && nat(to, 200) && to >= v;
+};
 const okRange = (r) => isObj(r) && okPlace(r.b, r.c, r.v) && (r.lang === "zh" || r.lang === "en") &&
   Number.isInteger(r.s) && Number.isInteger(r.e) && r.s >= 0 && r.s < r.e && typeof r.q === "string" &&
   okId(r.ver) && okId(r.g) && okColor(r.hl) && okColor(r.ul) && okTime(r.t);
@@ -151,11 +189,35 @@ export function importBackup(data) {
   Object.assign(state.notes, valid(data.notes, okKey, okNote));
   Object.assign(state.ranges, valid(data.ranges, okId, okRange));
   Object.assign(state.rnotes, valid(data.rnotes, okId, okNote));
-  Object.assign(state.bookmarks, valid(data.bookmarks, okKey, okTime));
+  mergeFolders(data);
   const seen = new Set(state.history.map((h) => h.t));
-  const history = Array.isArray(data.history) ? data.history.filter((h) => isObj(h) && okPlace(h.b, h.c, h.v) && okTime(h.t)) : [];
+  const history = Array.isArray(data.history) ? data.history.filter((h) => isObj(h) && okPlace(h.b, h.c, h.v) && okTime(h.t) &&
+    (h.p === undefined || (typeof h.p === "string" && /^\w{1,20}$/.test(h.p) && nat(h.k + 1, 50) && nat(h.to, 200)))) : [];
   state.history = [...state.history, ...history.filter((h) => !seen.has(h.t))]
     .sort((a, b) => b.t - a.t)
     .slice(0, MAX_HISTORY);
-  persist("marks", "ranges", "rnotes", "notes", "bookmarks", "history");
+  persist("marks", "ranges", "rnotes", "notes", "folders", "history");
 }
+
+/** Add a backup's folders to ours (same name: merged), or its old bookmarks to 未分类. */
+function mergeFolders(data) {
+  const add = (f, items) => {
+    for (const k of items) if (okItem(k) && !f.items.includes(k)) f.items.push(k);
+  };
+  const inbox = state.folders[0];
+  if (Array.isArray(data.folders)) {
+    for (const f of data.folders) {
+      if (!isObj(f) || !Array.isArray(f.items)) continue;
+      if (f.id === "inbox") { add(inbox, f.items); continue; }
+      if (typeof f.name !== "string" || !f.name.trim()) continue;
+      const name = f.name.trim().slice(0, 60);
+      let mine = state.folders.find((x) => x.id !== "inbox" && x.name === name);
+      if (!mine) state.folders.push((mine = { id: okId(f.id) && !state.folders.some((x) => x.id === f.id) ? f.id : newFolderId(), name, items: [] }));
+      add(mine, f.items);
+    }
+  } else if (isObj(data.bookmarks)) {
+    add(inbox, Object.keys(valid(data.bookmarks, okKey, okTime)).filter((k) => !isSaved(k)));
+  }
+}
+
+export const newFolderId = () => "f" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);

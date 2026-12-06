@@ -1,6 +1,6 @@
 import { BOOKS, parseRef, toTrad } from "./books.js";
 import { t, applyI18n, setUiLang, uiLang, isEn, intros, UI_LANGS, LOCALE } from "./i18n.js";
-import { state, persist, vkey, parseKey, recordHistory, exportBackup, importBackup, COLORS } from "./store.js";
+import { state, persist, vkey, parseKey, recordHistory, recordPrayer, exportBackup, importBackup, COLORS, itemKey, parseItem, isSaved, newFolderId } from "./store.js";
 import {
   BUILTIN, allVersions, hasVersion, versionMeta, getChapter, loadImported,
   prefetchVersion, importVersion, removeVersion, guessMeta,
@@ -20,6 +20,11 @@ const ICON = {
   x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
   search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>',
+  folder: '<svg viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></svg>',
+  inbox: '<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>',
+  drag: '<svg viewBox="0 0 24 24"><path d="M5 8h14M5 12h14M5 16h14"/></svg>',
+  more: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>',
+  chevron: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
 };
 
 const trad = () => uiLang() === "zht" || (uiLang() === "zhs" && state.settings.zh === "cuvt");
@@ -145,7 +150,7 @@ function verseHTML(b, c, v, zh, en) {
   // The note badge sits on both lines; CSS shows it on the visible one.
   const badge = note ? `<span class="badges"><button class="badge" data-note="${v}" aria-label="${t("act.note")}">${ICON.note}</button></span>` : "";
   return `<div class="v" data-v="${v}" ${attrs}>
-    ${state.bookmarks[k] ? `<span class="bm-ribbon" aria-label="${t("act.bookmark")}"></span>` : ""}
+    ${savedVerses().has(k) ? `<span class="bm-ribbon" aria-label="${t("act.bookmark")}"></span>` : ""}
     <span class="vn">${v}</span>
     <p class="zh">${zhHtml}${badge}</p>
     ${enHtml ? `<p class="en">${enHtml}${badge}</p>` : ""}
@@ -163,17 +168,20 @@ const verFamily = (lang) => {
 };
 
 /** Verse text as HTML with highlight/underline/note spans for any partial marks. */
-function markedHTML(b, c, v, lang, text) {
+function markedHTML(b, c, v, lang, text, hideNotes = false) {
   const fam = verFamily(lang);
   const list = Object.values(state.ranges)
     .filter((r) => r.b === b && r.c === c && r.v === v && r.lang === lang && r.ver === fam && r.s < r.e && r.e <= text.length)
     .sort((a, z) => a.t - z.t);
-  if (!list.length) return esc(text);
-  const cuts = [...new Set([0, text.length, ...list.flatMap((r) => [r.s, r.e])])].sort((a, z) => a - z);
+  // The 和合本's own notes "（注：…）" stay in the text (so offsets match the reader) but hidden.
+  const notes = hideNotes && lang === "zh" ? [...text.matchAll(/（[注註]：[^）]*）/g)].map((m) => [m.index, m.index + m[0].length]) : [];
+  if (!list.length && !notes.length) return esc(text);
+  const cuts = [...new Set([0, text.length, ...list.flatMap((r) => [r.s, r.e]), ...notes.flat()])].sort((a, z) => a - z);
   let out = "";
   for (let i = 0; i < cuts.length - 1; i++) {
     const from = cuts[i], to = cuts[i + 1];
-    const piece = esc(text.slice(from, to));
+    const raw = esc(text.slice(from, to));
+    const piece = notes.some(([a, z]) => from >= a && to <= z) ? `<span hidden>${raw}</span>` : raw;
     const on = list.filter((r) => r.s <= from && r.e >= to);
     if (!on.length) out += piece;
     else {
@@ -191,27 +199,35 @@ function markedHTML(b, c, v, lang, text) {
   return out;
 }
 
-/** Pieces of the reader's current text selection, one per verse line. */
+let prayCtx = null; // the passage on the prayer page, where words can be selected and marked
+/** Where text can be selected now: the prayer passage on screen, or the reader. */
+function selRoot() {
+  const el = prayCtx && !page.hidden && $("#pr-text");
+  return el ? { el, b: prayCtx.b, c: prayCtx.c } : { el: chapterEl, ...activeTab() };
+}
+
+/** Pieces of the current text selection, one per verse line. */
 function selectionPieces() {
   const sel = getSelection();
   if (!sel || sel.isCollapsed || !sel.rangeCount) return [];
   const range = sel.getRangeAt(0);
-  if (!chapterEl.contains(range.commonAncestorContainer)) return [];
+  const root = selRoot();
+  if (!root.el.contains(range.commonAncestorContainer)) return [];
   const offsetIn = (root, node, off) => {
     const r = document.createRange();
     r.setStart(root, 0);
     r.setEnd(node, off);
     return r.toString().length;
   };
-  const { b, c } = activeTab();
+  const { b, c } = root;
   const pieces = [];
-  for (const tEl of chapterEl.querySelectorAll(".v .t")) {
+  for (const tEl of root.el.querySelectorAll(".v .t, .t[data-v]")) {
     if (!range.intersectsNode(tEl) || !tEl.offsetParent) continue;
     const len = tEl.textContent.length;
     const s = tEl.contains(range.startContainer) ? offsetIn(tEl, range.startContainer, range.startOffset) : 0;
     const e = tEl.contains(range.endContainer) ? offsetIn(tEl, range.endContainer, range.endOffset) : len;
     const q = tEl.textContent.slice(s, e);
-    if (e > s && q.trim()) pieces.push({ b, c, v: Number(tEl.closest(".v").dataset.v), lang: tEl.closest(".zh") ? "zh" : "en", s, e, q });
+    if (e > s && q.trim()) pieces.push({ b, c, v: Number(tEl.dataset.v || tEl.closest(".v").dataset.v), lang: tEl.closest(".zh, .pr-z") ? "zh" : "en", s, e, q });
   }
   return pieces;
 }
@@ -234,6 +250,7 @@ function addPieces(pieces, props) {
 
 /** Re-render the verses of the current chapter that these pieces touch. */
 function refreshPieces(pieces) {
+  if (!page.hidden) pageRedraw?.(); // the prayer page shows the same marks
   const { b, c } = activeTab();
   [...new Set(pieces.filter((p) => p.b === b && p.c === c).map((p) => p.v))].forEach(rerenderVerse);
 }
@@ -586,7 +603,7 @@ function clearSelection() {
   if (textPieces.length) {
     textPieces = [];
     const sel = getSelection();
-    if (sel && !sel.isCollapsed && chapterEl.contains(sel.anchorNode)) sel.removeAllRanges();
+    if (sel && !sel.isCollapsed && selRoot().el.contains(sel.anchorNode)) sel.removeAllRanges();
   }
   updateActionbar();
 }
@@ -598,7 +615,7 @@ function selectedVerses() {
 }
 
 function selectedKeys() {
-  const { b, c } = activeTab();
+  const { b, c } = textPieces[0] || activeTab();
   return selectedVerses().map((v) => vkey(b, c, v));
 }
 
@@ -608,7 +625,7 @@ function updateActionbar() {
   document.body.classList.toggle("selecting", on);
   if (!on) return;
   const keys = selectedKeys();
-  const allBookmarked = keys.every((k) => state.bookmarks[k]);
+  const allBookmarked = keys.every((k) => savedVerses().has(k));
   const bm = $('[data-act="bookmark"]', actionbar);
   bm.classList.toggle("on", allBookmarked);
   bm.querySelector("[data-bm-label]").textContent = t(allBookmarked ? "act.unbookmark" : "act.bookmark");
@@ -691,12 +708,9 @@ actionbar.addEventListener("click", async (e) => {
       else openNote(verses[0]);
       break;
     case "bookmark": {
-      const add = !keys.every((k) => state.bookmarks[k]);
-      for (const k of keys) add ? (state.bookmarks[k] = Date.now()) : delete state.bookmarks[k];
-      persist("bookmarks");
-      verses.forEach(rerenderVerse);
-      toast(t(add ? "toast.bookmarked" : "toast.unbookmarked"));
+      const { b, c } = pieces[0] || activeTab();
       clearSelection();
+      openSavePicker(runsOf(b, c, verses), () => verses.forEach(rerenderVerse));
       break;
     }
     case "read":
@@ -730,7 +744,7 @@ actionbar.addEventListener("click", async (e) => {
 });
 
 function copySelection(pieces) {
-  const { b, c } = activeTab();
+  const { b, c } = pieces[0];
   const vs = [...new Set(pieces.map((p) => p.v))];
   const range = vs.length === 1 ? `${vs[0]}` : `${vs[0]}-${vs[vs.length - 1]}`;
   return `${getSelection().toString().trim() || pieces.map((p) => p.q).join(" ")}\n— ${zhBookName(b)} ${c}:${range} / ${BOOKS[b].en} ${c}:${range}`;
@@ -1168,12 +1182,16 @@ function closeSheet() {
 
 /** On phones the keyboard of a note scrolls the page behind the sheet; put it back
  *  where it was, unless the sheet took the reader somewhere else. */
+let restoreTok = 0;
 function restoreUnderSheet() {
   const at = sheetAt;
   sheetAt = null;
   if (!at) return;
+  // Once the user touches the page again, what they do next wins.
+  const tok = ++restoreTok;
+  document.addEventListener("pointerdown", () => tok === restoreTok && restoreTok++, { once: true, capture: true });
   const back = () => {
-    if (!sheet.hidden || at.r !== renderGen || at.p !== pageGen || Math.abs(window.scrollY - at.y) < 2) return;
+    if (tok !== restoreTok || !sheet.hidden || at.r !== renderGen || at.p !== pageGen || Math.abs(window.scrollY - at.y) < 2) return;
     suppressScrollSave = true;
     window.scrollTo(0, at.y);
     requestAnimationFrame(() => (suppressScrollSave = false));
@@ -1211,6 +1229,7 @@ const CHEVRON = '<svg viewBox="0 0 24 24" class="chev-r"><path d="M9 6l6 6-6 6"/
 
 function openPage(name, title, html, { back = null, actions = "" } = {}) {
   prayStop();
+  prayCtx = null;
   pageRedraw = null;
   here = null; // the page's opener sets it again if it can be reopened after an update
   pageGen++;
@@ -1235,6 +1254,7 @@ function openPage(name, title, html, { back = null, actions = "" } = {}) {
   }
   const body = $("#page-body");
   body.onclick = null;
+  body.classList.remove("ctx-open");
   body.innerHTML = html;
   page.hidden = false;
   window.scrollTo(0, 0);
@@ -1249,6 +1269,7 @@ let pageGen = 0; // bumped whenever a page opens, so late async work can tell it
 
 function showReader() {
   prayStop();
+  prayCtx = null;
   pageRedraw = null;
   here = null;
   pageGen++;
@@ -1583,6 +1604,7 @@ function recentPassages(n) {
   const since = state.settings.recentClearedAt || 0;
   for (const h of state.history) {
     if (h.t <= since) break; // history is newest first
+    if (h.p) continue; // a passage prayed, not a chapter read
     const k = `${h.b}.${h.c}`;
     if (seen.has(k)) continue;
     seen.add(k);
@@ -1784,6 +1806,7 @@ function reopenAfterUpdate() {
   const topic = typeof id === "string" && prayTopic(id);
   if (name === "pray") openPrayPage();
   else if (name === "me") openMePage();
+  else if (name === "folder" && typeof id === "string" && folderById(id)) openFolder(id);
   else if (name === "settings") openSettings();
   else if (name === "topic" && topic) openPrayTopic(id);
   else if (name === "focus" && topic && Number.isInteger(k) && topic.vs[k]) openPrayFocus(id, k);
@@ -1867,6 +1890,7 @@ async function checkNow() {
 
 /* ---------- Prayer: Scripture by topic ---------- */
 
+const PRAY_NAV_ICON = '<svg viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M12 7.5v6M9.5 10h5"/></svg>';
 const PRAY_ICON = {
   bookmark: '<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>',
   book: '<svg viewBox="0 0 24 24"><path d="M12 6.5C10.5 5 8 4.5 4 4.5v14c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-14c-4 0-6.5.5-8 2z"/><path d="M12 6.5v14"/></svg>',
@@ -1891,13 +1915,39 @@ async function passageText(id, r, zh) {
   return (ch || []).slice(r.v - 1, r.to).map(stripNotes).filter(Boolean).join(zh ? "" : " ");
 }
 
-/** Chinese and English text of a passage; the HTML puts each version's short name after its text. */
-async function passageData(r) {
+/**
+ * Chinese and English text of a passage; the HTML puts each version's short name
+ * after its text. Each verse is its own span, so words can be selected and marked
+ * there just as in the reader (the marks are the same ones). With notes, the notes
+ * on the passage follow it.
+ */
+async function passageData(r, { notes = false } = {}) {
   const zhId = state.settings.zh, enId = englishVersion();
-  const [z, e] = await Promise.all([passageText(zhId, r, true), passageText(enId, r)]);
+  const [zc, ec] = await Promise.all([zhId ? getChapter(zhId, r.b, r.c) : null, enId ? getChapter(enId, r.b, r.c) : null]);
+  const vs = (ch) => (ch ? Array.from({ length: r.to - r.v + 1 }, (_, i) => r.v + i).filter((v) => ch[v - 1]) : []);
+  const z = vs(zc).map((v) => stripNotes(zc[v - 1])).join("");
+  const e = vs(ec).map((v) => ec[v - 1]).join(" ");
   const tag = (id) => `<span class="pr-ver">${esc(versionMeta(id)?.short || "")}</span>`;
-  const html = `${z ? `<div class="pr-z">${esc(z)}${tag(zhId)}</div>` : ""}${e ? `<div class="pr-e">${esc(e)}${tag(enId)}</div>` : ""}`;
+  const line = (ch, lang, sep) => vs(ch).map((v) => {
+    const m = state.marks[vkey(r.b, r.c, v)] || {};
+    return `<span class="t" data-v="${v}"${m.hl ? ` data-vh="${m.hl}"` : ""}${m.ul ? ` data-vu="${m.ul}"` : ""}>${markedHTML(r.b, r.c, v, lang, ch[v - 1], true)}</span>`;
+  }).join(sep);
+  const html = `${z ? `<div class="pr-z">${line(zc, "zh", "")}${tag(zhId)}</div>` : ""}${e ? `<div class="pr-e">${line(ec, "en", " ")}${tag(enId)}</div>` : ""}${notes ? passNotesHTML(r) : ""}`;
   return { z, e, html };
+}
+
+/** Notes written on words or verses of the passage, oldest first. */
+function passNotesHTML(r) {
+  const inside = (p) => p.b === r.b && p.c === r.c && p.v >= r.v && p.v <= r.to;
+  const box = (attr, head, text) => `<button class="pr-note" ${attr}>${ICON.note}<span><span class="pr-note-h">${head}</span><span class="pr-note-t">${esc(text)}</span></span></button>`;
+  const words = Object.entries(state.rnotes).filter(([g]) => groupPieces(g).some(inside))
+    .map(([g, n]) => ({ t: n.t, html: box(`data-rnote="${g}"`, `「${esc(groupQuote(g))}」 · ${shortDay(n.t)}`, n.text) }));
+  const verses = [];
+  for (let v = r.v; v <= r.to; v++) {
+    const n = state.notes[vkey(r.b, r.c, v)];
+    if (n) verses.push({ t: n.t, html: box(`data-vnote="${v}"`, `${esc(shortRef(r.b, r.c, v))} · ${shortDay(n.t)}`, n.text) });
+  }
+  return [...words, ...verses].sort((a, z) => a.t - z.t).map((x) => x.html).join("");
 }
 const loadErrorHTML = () => `<div class="pr-e">${t("loadError")}</div>`;
 
@@ -1979,10 +2029,20 @@ function openPrayTopic(id) {
     const gen = pageGen;
     const rows = await Promise.all(p.vs.map((r) => passageData(r).then((d) => d.html, loadErrorHTML)));
     if (gen !== pageGen) return;
-    list.innerHTML = p.vs.map((r, k) => `<button class="pr-v" data-k="${k}"><div class="pr-ref">${prRefs(r)}</div>${rows[k]}</button>`).join("");
+    list.innerHTML = p.vs.map((r, k) => `<div class="pr-v" role="button" tabindex="0" data-k="${k}"><div class="pr-ref">${prRefs(r)}</div>${rows[k]}
+      <div class="pr-foot"><button class="pr-save${isSaved(itemKey(r.b, r.c, r.v, r.to)) ? " on" : ""}" data-save="${k}" aria-label="${t("act.bookmark")}">${PRAY_ICON.bookmark}</button></div></div>`).join("");
   };
   pageRedraw = fill;
   body.onclick = (e) => {
+    const sv = e.target.closest("[data-save]");
+    if (sv) {
+      const r = p.vs[Number(sv.dataset.save)];
+      const k = itemKey(r.b, r.c, r.v, r.to);
+      return openSavePicker([k], () => {
+        sv.classList.toggle("on", isSaved(k));
+        if (rendered) render({ scrollTo: topVisibleVerse() || activeTab().v });
+      });
+    }
     const el = e.target.closest("[data-k]");
     if (el) openPrayFocus(id, Number(el.dataset.k));
   };
@@ -1994,10 +2054,12 @@ function openPrayFocus(id, k, { autoplay = false } = {}) {
   const p = prayTopic(id);
   const r = p.vs[k];
   const n = p.vs.length;
-  const keys = Array.from({ length: r.to - r.v + 1 }, (_, i) => vkey(r.b, r.c, r.v + i));
+  const item = itemKey(r.b, r.c, r.v, r.to);
   const body = openPage("pray", `${k + 1} / ${n}`, `<div class="pr-focus">
       ${n > 1 ? `<div class="pr-prog">${p.vs.map((_, j) => `<i class="${j === k ? "on" : ""}"></i>`).join("")}</div>` : ""}
-      <div class="pr-ref">${prRefs(r)}</div><div id="pr-text"></div></div>
+      <div class="pr-ref">${prRefs(r)}</div>
+      <div id="pr-before" class="pr-ctx"></div><div id="pr-text"></div><div id="pr-after" class="pr-ctx"></div>
+      <p class="pr-hint">${t("pray.selectHint")}</p></div>
     <div class="pr-ctl"><div class="pr-tools">
       <button data-act="bm"></button>
       <button class="pr-play" data-act="play"></button>
@@ -2006,22 +2068,25 @@ function openPrayFocus(id, k, { autoplay = false } = {}) {
       <button class="next" data-act="next">${t(k === n - 1 ? "pray.done" : "pray.next")}</button></div></div>`,
     { back: { label: prName(p), onClick: () => openPrayTopic(id) } });
   here = ["focus", id, k];
+  prayCtx = r;
+  recordPrayer(id, k, r);
   const bm = $('[data-act="bm"]', body);
   const play = $('[data-act="play"]', body);
   const drawBm = () => {
-    const on = keys.every((key) => state.bookmarks[key]);
+    const on = isSaved(item);
     bm.classList.toggle("on", on);
     bm.innerHTML = `${PRAY_ICON.bookmark}<span>${t(on ? "act.unbookmark" : "act.bookmark")}</span>`;
   };
   const drawPlay = () => {
-    play.innerHTML = prayTts.playing ? PAUSE_ICON : PLAY_ICON;
-    play.setAttribute("aria-label", t(prayTts.playing ? "pl.pause" : "nav.read"));
+    play.innerHTML = `${prayTts.playing ? PAUSE_ICON : PLAY_ICON}<span>${t(prayTts.playing ? "pl.pause" : "nav.read")}</span>`;
   };
   let pairs = [];
   const fill = async () => {
     const gen = pageGen;
-    const d = await passageData(r).catch(() => null);
+    const d = await passageData(r, { notes: true }).catch(() => null);
     if (gen !== pageGen) return;
+    // Redrawing would drop a selection being made; the marks are redrawn after it.
+    if (textPieces.length && !getSelection().isCollapsed) return;
     $("#pr-text", body).innerHTML = d ? d.html : loadErrorHTML();
     pairs = d ? [[d.z, d.e]] : [];
   };
@@ -2035,17 +2100,31 @@ function openPrayFocus(id, k, { autoplay = false } = {}) {
   }).then(drawPlay);
   pageRedraw = fill;
   body.onclick = (e) => {
+    const rnote = e.target.closest("[data-rnote]");
+    if (rnote) return openRangeNote({ g: rnote.dataset.rnote });
+    const vnote = e.target.closest("[data-vnote]");
+    if (vnote) {
+      showReader();
+      return go(r.b, r.c, Number(vnote.dataset.vnote), { flash: true });
+    }
+    if (e.target.closest("#pr-text")) {
+      if (!getSelection().isCollapsed) return;
+      if (textPieces.length) return clearSelection();
+      const marked = e.target.closest(".r[data-g]");
+      if (marked) return openMarkMenu(marked.dataset.g);
+    }
     const act = e.target.closest("[data-act]")?.dataset.act;
     if (act === "bm") {
-      const add = !keys.every((key) => state.bookmarks[key]);
-      for (const key of keys) add ? (state.bookmarks[key] = Date.now()) : delete state.bookmarks[key];
-      persist("bookmarks");
-      drawBm();
-      if (rendered) render({ scrollTo: topVisibleVerse() || activeTab().v });
+      openSavePicker([item], () => {
+        drawBm();
+        if (rendered) render({ scrollTo: topVisibleVerse() || activeTab().v });
+      });
     } else if (act === "play") {
       prayTts.playing ? prayStop() : start();
       drawPlay();
     } else if (act === "ctx") {
+      toggleContext(r, body);
+    } else if (act === "chapter") {
       showReader();
       go(r.b, r.c, r.v, { flash: true });
     } else if (act === "prev") step(k - 1);
@@ -2055,6 +2134,32 @@ function openPrayFocus(id, k, { autoplay = false } = {}) {
   drawBm();
   drawPlay();
   fill().then(() => autoplay && start());
+}
+
+/** The verses around a passage, shown in place above and below it; tap again to fold them away. */
+async function toggleContext(r, body) {
+  const before = $("#pr-before", body), after = $("#pr-after", body);
+  const label = $('[data-act="ctx"] span', body);
+  if (before.innerHTML || after.innerHTML) {
+    before.innerHTML = after.innerHTML = "";
+    body.classList.remove("ctx-open");
+    label.textContent = t("pray.context");
+    return;
+  }
+  const gen = pageGen;
+  const zhId = state.settings.zh, enId = englishVersion();
+  const [zh, en] = await Promise.all([getChapter(zhId, r.b, r.c), enId ? getChapter(enId, r.b, r.c) : null]).catch(() => [null, null]);
+  if (gen !== pageGen || !zh) return;
+  const N = 3, a = Math.max(1, r.v - N), z = Math.min(zh.length, r.to + N);
+  const verse = (v) => `<div class="pr-cv"><sup>${v}</sup><span class="pr-cz">${esc(stripNotes(zh[v - 1]))}</span>${en?.[v - 1] ? `<span class="pr-ce">${esc(en[v - 1])}</span>` : ""}</div>`;
+  const verses = (from, to) => { let h = ""; for (let v = from; v <= to; v++) if (zh[v - 1]) h += verse(v); return h; };
+  before.innerHTML = `<div class="pr-ctx-h">${esc(bookName(r.b))} ${r.c}:${a}–${z}</div>${verses(a, r.v - 1)}`;
+  after.innerHTML = `${verses(r.to + 1, z)}<button class="pr-ctx-all" data-act="chapter">${t("pray.wholeChapter")} ›</button>`;
+  body.classList.add("ctx-open");
+  label.textContent = t("pray.hideContext");
+  // Keep the prayer passage in view, with the verses before it above.
+  const top = $("#pr-text", body).getBoundingClientRect().top + window.scrollY - 140;
+  window.scrollTo({ top: Math.max(0, top) });
 }
 
 function openCreed() {
@@ -2087,7 +2192,6 @@ function listClicks(body, redraw) {
     if (del) {
       e.stopPropagation();
       const [kind, k] = del.dataset.del.split("|");
-      if (kind === "bm") delete state.bookmarks[k];
       if (kind === "note" && confirm(t("confirm.deleteNote"))) delete state.notes[k];
       if (kind === "rnote" && confirm(t("confirm.deleteNote"))) deleteRangeNote(k);
       if (kind === "mark") delete state.marks[k];
@@ -2098,10 +2202,20 @@ function listClicks(body, redraw) {
           if (!state.rnotes[k]) delete state.ranges[p.id];
         }
       }
-      persist("bookmarks", "notes", "marks", "ranges", "rnotes");
+      persist("notes", "marks", "ranges", "rnotes");
       redraw();
       if (rendered) render({ scrollTo: topVisibleVerse() || activeTab().v });
       return;
+    }
+    const pray = e.target.closest("[data-pray]");
+    if (pray) {
+      const [id, k, item] = pray.dataset.pray.split("|");
+      const r = prayTopic(id)?.vs[Number(k)];
+      // The topic's passages could change in a later version; then open the chapter.
+      if (r && itemKey(r.b, r.c, r.v, r.to) === item) return openPrayFocus(id, Number(k));
+      const { b, c, v } = parseItem(item);
+      showReader();
+      return go(b, c, v, { flash: true });
     }
     const open = e.target.closest("[data-open]");
     if (open) {
@@ -2120,14 +2234,16 @@ function openMePage() {
   here = ["me"];
   const draw = () => {
     const cur = LIB_TABS.includes(state.settings.libTab) ? state.settings.libTab : "notes";
-    body.innerHTML = `<div class="seg full" id="lib-seg" style="margin-bottom:6px">
+    // The tabs sit at the bottom, above the navigation, where the thumb reaches them.
+    body.innerHTML = `<div id="lib-list"></div>
+      <div class="lib-dock"><div class="seg full" id="lib-seg">
         ${LIB_TABS.map((id) => `<button data-tab="${id}" class="${cur === id ? "on" : ""}">${t("lib." + id)}</button>`).join("")}
-      </div><div id="lib-list"></div>`;
+      </div></div>`;
     $("#lib-seg", body).onclick = (e) => {
       const el = e.target.closest("[data-tab]");
       if (el) pick(el.dataset.tab);
     };
-    ({ notes: drawNotes, marks: drawMarks, bookmarks: drawBookmarks, history: drawHistory })[cur]($("#lib-list", body));
+    ({ notes: drawNotes, marks: drawMarks, bookmarks: drawFolders, history: drawHistory })[cur]($("#lib-list", body));
   };
   const pick = (id) => {
     state.settings.libTab = id;
@@ -2183,16 +2299,269 @@ function emptyState(text) {
   return `<div class="empty-state">${text}</div>`;
 }
 
-function drawBookmarks(list) {
-  const keys = sortedKeys(state.bookmarks, (ts) => ts);
-  if (!keys.length) return (list.innerHTML = emptyState(t("empty.bookmarks")));
-  list.innerHTML = `<ul class="list">${keys.map((k) => {
-    const { b, c, v } = parseKey(k);
-    return `<li><div class="row"><button class="main" data-open="${k}" style="text-align:left">
-        <div class="ref">${esc(refText(b, c, v))}</div><div class="sub" data-snippet="${k}"></div></button>
-        <button class="del" data-del="bm|${k}" aria-label="${t("delete")}">${ICON.trash}</button></div></li>`;
-  }).join("")}</ul>`;
-  fillSnippets(list);
+/* ---------- 收藏: folders of saved passages ---------- */
+
+const folderById = (id) => state.folders.find((f) => f.id === id);
+const folderName = (f) => (f.id === "inbox" ? t("fav.inbox") : f.name);
+const itemRef = (k) => {
+  const { b, c, v, to } = parseItem(k);
+  return `${bookName(b)} ${c}:${v}${to > v ? "–" + to : ""}`;
+};
+const itemOtherRef = (k) => {
+  const { b, c, v, to } = parseItem(k);
+  return `${otherBookName(b)} ${c}:${v}${to > v ? "–" + to : ""}`;
+};
+
+let savedSet = null; // every verse inside a saved passage, for the reader's ribbons
+function savedVerses() {
+  if (!savedSet) {
+    savedSet = new Set();
+    for (const f of state.folders) {
+      for (const k of f.items) {
+        const { b, c, v, to } = parseItem(k);
+        for (let i = v; i <= to; i++) savedSet.add(vkey(b, c, i));
+      }
+    }
+  }
+  return savedSet;
+}
+function saveFolders() {
+  savedSet = null;
+  persist("folders");
+}
+
+/** Selected verses as passages: 3, 4, 5 and 8 → "b.c.3-5" and "b.c.8". */
+function runsOf(b, c, verses) {
+  const runs = [];
+  for (const v of [...verses].sort((a, z) => a - z)) {
+    const last = runs[runs.length - 1];
+    if (last && v === last.to + 1) last.to = v;
+    else runs.push({ v, to: v });
+  }
+  return runs.map((r) => itemKey(b, c, r.v, r.to));
+}
+
+/** "约3:16", "腓4:6-7", "John 3:16–18" → an item key, or null. */
+async function parseItemRef(q) {
+  const m = q.trim().match(/^(.*\d+\s*[:：.]\s*\d+)\s*[-–—~～至到]\s*(\d+)\s*[节節]?$/);
+  const r = parseRef(m ? m[1] : q.trim());
+  if (!r || !r.verse) return null;
+  const ch = await getChapter(state.settings.zh, r.book, r.chapter).catch(() => null);
+  const n = ch?.length || 200;
+  if (r.verse > n) return null;
+  const to = Math.min(n, m ? Number(m[2]) : r.verse);
+  return to < r.verse ? null : itemKey(r.book, r.chapter, r.verse, to);
+}
+
+/** The bottom sheet for saving passages: tick the folders they go in, or make a new one. */
+function openSavePicker(items, onDone) {
+  const body = openSheet(t("fav.title"), `<div class="note-ref">${esc(items.map(itemRef).join("、"))}</div>
+    <ul class="fav-pick" id="fav-pick"></ul>
+    <div id="fav-new"></div>
+    <div class="note-actions"><button class="btn primary" id="fav-done">${t("act.done")}</button></div>`, { onClose: onDone });
+  const draw = () => {
+    $("#fav-pick", body).innerHTML = state.folders.map((f) => {
+      const n = items.filter((k) => f.items.includes(k)).length;
+      return `<li><button data-f="${f.id}" class="${n === items.length ? "on" : n ? "some" : ""}">
+        ${f.id === "inbox" ? ICON.inbox : ICON.folder}<span class="nm">${esc(folderName(f))}</span>
+        <span class="ct">${f.items.length}</span><span class="ck"></span></button></li>`;
+    }).join("");
+  };
+  const newBtn = () => ($("#fav-new", body).innerHTML = `<button class="fav-new-btn" data-new>${ICON.plus}<span>${t("fav.newFolder")}</span></button>`);
+  body.onclick = (e) => {
+    const fb = e.target.closest("[data-f]");
+    if (fb) {
+      const f = folderById(fb.dataset.f);
+      if (items.every((k) => f.items.includes(k))) f.items = f.items.filter((k) => !items.includes(k));
+      else f.items.unshift(...items.filter((k) => !f.items.includes(k)));
+      saveFolders();
+      return draw();
+    }
+    if (e.target.closest("[data-new]")) {
+      $("#fav-new", body).innerHTML = folderForm();
+      return $("#fav-new input", body).focus();
+    }
+    if (e.target.closest("#fav-done")) closeSheet();
+  };
+  body.onsubmit = (e) => {
+    e.preventDefault();
+    const name = $("#fav-new input", body).value.trim();
+    if (!name) return;
+    state.folders.push({ id: newFolderId(), name, items: [...items] });
+    saveFolders();
+    newBtn();
+    draw();
+  };
+  newBtn();
+  draw();
+}
+
+const folderForm = (value = "") => `<form class="fav-form"><input maxlength="60" placeholder="${t("fav.namePh")}" value="${esc(value)}" enterkeyhint="done">
+  <button class="btn primary">${t(value ? "save" : "fav.create")}</button></form>`;
+
+/** Rename or delete a folder. */
+function openFolderEdit(f, after) {
+  const body = openSheet(t("fav.edit"), `${folderForm(f.name)}
+    <div class="fav-del">
+      <button class="btn" data-del-folder="move">${t("fav.delMove")}</button>
+      <button class="btn danger" data-del-folder="all">${t("fav.delAll")}</button>
+    </div>`);
+  body.onsubmit = (e) => {
+    e.preventDefault();
+    const name = $("input", body).value.trim();
+    if (!name) return;
+    f.name = name;
+    saveFolders();
+    closeSheet();
+    after("renamed");
+  };
+  body.onclick = (e) => {
+    const d = e.target.closest("[data-del-folder]")?.dataset.delFolder;
+    if (!d) return;
+    if (d === "all" && f.items.length && !confirm(t("fav.delAllConfirm", { n: f.items.length }))) return;
+    if (d === "move") {
+      const inbox = state.folders[0];
+      inbox.items.unshift(...f.items.filter((k) => !inbox.items.includes(k)));
+    }
+    state.folders = state.folders.filter((x) => x !== f);
+    saveFolders();
+    closeSheet();
+    after("deleted");
+  };
+}
+
+/** Drag rows by their handle to reorder them; onEnd gets the new order of data-id. */
+function sortable(list, onEnd) {
+  list.addEventListener("pointerdown", (e) => {
+    const handle = e.target.closest(".drag");
+    if (!handle || !list.contains(handle)) return;
+    e.preventDefault();
+    const li = handle.closest("li");
+    const start = e.clientY;
+    const top0 = li.offsetTop;
+    li.classList.add("dragging");
+    handle.setPointerCapture(e.pointerId);
+    const move = (ev) => {
+      const y = ev.clientY;
+      // Move the neighbours, not the row being dragged: moving it would drop the pointer.
+      let prev;
+      while ((prev = li.previousElementSibling) && y < prev.getBoundingClientRect().top + prev.offsetHeight / 2) list.insertBefore(prev, li.nextSibling);
+      let next;
+      while ((next = li.nextElementSibling) && y > next.getBoundingClientRect().top + next.offsetHeight / 2) list.insertBefore(next, li);
+      li.style.transform = `translateY(${y - start - (li.offsetTop - top0)}px)`;
+    };
+    const up = () => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", up);
+      handle.removeEventListener("pointercancel", up);
+      li.classList.remove("dragging");
+      li.style.transform = "";
+      onEnd([...list.children].map((x) => x.dataset.id));
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", up);
+    handle.addEventListener("pointercancel", up);
+  });
+}
+
+/** 我的 → 收藏: the folders. */
+function drawFolders(list) {
+  const row = (f) => `<li data-id="${f.id}"><div class="row fav-row">
+      ${f.id === "inbox" ? `<span class="fav-ic">${ICON.inbox}</span>` : `<span class="drag" aria-label="${t("fav.drag")}">${ICON.drag}</span>`}
+      <button class="main" data-folder="${f.id}"><div class="ref">${esc(folderName(f))}</div>
+        <div class="sub">${t("fav.count", { n: f.items.length })}</div></button>
+      ${f.id === "inbox" ? "" : `<button class="del" data-fedit="${f.id}" aria-label="${t("fav.edit")}">${ICON.more}</button>`}
+      <span class="fav-go">${ICON.chevron}</span></div></li>`;
+  list.innerHTML = `<ul class="list">${row(state.folders[0])}</ul>
+    <ul class="list fav-sort" id="fav-sort">${state.folders.slice(1).map(row).join("")}</ul>
+    <div id="fav-new"><button class="fav-new-btn" data-new>${ICON.plus}<span>${t("fav.newFolder")}</span></button></div>
+    ${state.folders.every((f) => !f.items.length) ? `<div class="empty-state">${t("empty.bookmarks")}</div>` : ""}`;
+  sortable($("#fav-sort", list), (ids) => {
+    state.folders = [state.folders[0], ...ids.map(folderById)];
+    saveFolders();
+  });
+  list.onclick = (e) => {
+    const ed = e.target.closest("[data-fedit]");
+    if (ed) return openFolderEdit(folderById(ed.dataset.fedit), () => drawFolders(list));
+    const fo = e.target.closest("[data-folder]");
+    if (fo) return openFolder(fo.dataset.folder);
+    if (e.target.closest("[data-new]")) {
+      $("#fav-new", list).innerHTML = folderForm();
+      $("#fav-new input", list).focus();
+    }
+  };
+  list.onsubmit = (e) => {
+    e.preventDefault();
+    const name = $("#fav-new input", list).value.trim();
+    if (!name) return;
+    state.folders.push({ id: newFolderId(), name, items: [] });
+    saveFolders();
+    drawFolders(list);
+  };
+}
+
+/** One folder: its passages in the user's order, to open, reorder, remove or add to. */
+function openFolder(id) {
+  const f = folderById(id);
+  if (!f) return openMePage();
+  const body = openPage("me", folderName(f), `<form class="fav-form fav-add"><input id="fav-ref" placeholder="${t("fav.addPh")}" enterkeyhint="done" autocomplete="off">
+      <button class="btn primary">${t("fav.add")}</button></form>
+    <ul class="list fav-sort" id="fav-items"></ul>`,
+    { back: { label: t("tab.me"), onClick: openMePage }, actions: f.id === "inbox" ? "" : `<button class="page-more" id="fav-more" aria-label="${t("fav.edit")}">${ICON.more}</button>` });
+  here = ["folder", id];
+  $("#fav-more")?.addEventListener("click", () => openFolderEdit(f, (what) => (what === "deleted" ? openMePage() : openFolder(id))));
+  const ul = $("#fav-items", body);
+  const draw = () => {
+    if (!f.items.length) return (ul.innerHTML = `<li class="empty-state">${t("fav.empty")}</li>`);
+    ul.innerHTML = f.items.map((k) => `<li data-id="${k}"><div class="row fav-row">
+        <span class="drag" aria-label="${t("fav.drag")}">${ICON.drag}</span>
+        <button class="main" data-go="${k}"><div class="ref">${esc(itemRef(k))} <span class="hint">${esc(itemOtherRef(k))}</span></div>
+          <div class="sub" data-text="${k}"></div></button>
+        <button class="del" data-rm="${k}" aria-label="${t("fav.remove")}">${ICON.x}</button></div></li>`).join("");
+    fillItemTexts(ul);
+  };
+  sortable(ul, (ids) => {
+    if (ids.every((k) => f.items.includes(k))) f.items = ids;
+    saveFolders();
+  });
+  body.onclick = (e) => {
+    const rm = e.target.closest("[data-rm]");
+    if (rm) {
+      f.items = f.items.filter((k) => k !== rm.dataset.rm);
+      saveFolders();
+      return draw();
+    }
+    const g = e.target.closest("[data-go]");
+    if (g) {
+      const { b, c, v } = parseItem(g.dataset.go);
+      showReader();
+      go(b, c, v, { flash: true });
+    }
+  };
+  body.onsubmit = async (e) => {
+    e.preventDefault();
+    const input = $("#fav-ref", body);
+    const k = await parseItemRef(input.value);
+    if (!k) return toast(t("fav.badRef"));
+    if (f.items.includes(k)) return toast(t("fav.dup"));
+    f.items.unshift(k);
+    saveFolders();
+    input.value = "";
+    toast(t("fav.added", { ref: itemRef(k) }));
+    draw();
+  };
+  pageRedraw = draw;
+  draw();
+}
+
+async function fillItemTexts(list) {
+  const gen = pageGen;
+  const id = isEn() && englishVersion() ? englishVersion() : state.settings.zh;
+  for (const el of $$("[data-text]", list)) {
+    const text = await passageText(id, parseItem(el.dataset.text), id === state.settings.zh).catch(() => "");
+    if (gen !== pageGen) return;
+    el.textContent = text;
+  }
 }
 
 function drawNotes(list) {
@@ -2244,6 +2613,16 @@ function drawHistory(list) {
       html += `<div class="day">${d}</div><ul class="list">`;
       day = d;
     }
+    const topic = h.p && prayTopic(h.p);
+    if (topic && Number.isInteger(h.k)) {
+      // A passage prayed: the topic with it, and a tap goes back to that passage.
+      const k = itemKey(h.b, h.c, h.v, h.to || h.v);
+      html += `<li><button class="row" data-pray="${esc(h.p)}|${h.k}|${k}">
+        <span class="time">${fmtTime(h.t)}</span>
+        <span class="main"><span class="ref"><span class="h-pray">${PRAY_NAV_ICON}</span>${esc(prName(topic))} · ${esc(itemRef(k))}</span>
+        <span class="sub" style="display:block">${esc(prOther(topic))} · ${esc(itemOtherRef(k))}</span></span></button></li>`;
+      continue;
+    }
     html += `<li><button class="row" data-open="${vkey(h.b, h.c, h.v)}">
       <span class="time">${fmtTime(h.t)}</span>
       <span class="main"><span class="ref">${esc(refText(h.b, h.c, h.v))}</span>
@@ -2269,6 +2648,15 @@ function fmtDay(ts) {
   if (same(d, today)) return `${t("today")} · ${label}`;
   if (same(d, yest)) return `${t("yesterday")} · ${label}`;
   return label;
+}
+/** 今天, 昨天, or the date: short, for notes. */
+function shortDay(ts) {
+  const d = new Date(ts);
+  const same = (z) => d.toDateString() === z.toDateString();
+  if (same(new Date())) return t("today");
+  if (same(new Date(Date.now() - 864e5))) return t("yesterday");
+  const opts = { month: "short", day: "numeric", ...(d.getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}) };
+  return new Intl.DateTimeFormat(LOCALE[uiLang()], opts).format(d);
 }
 const pad = (n) => String(n).padStart(2, "0");
 const fmtTime = (ts) => { const d = new Date(ts); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };

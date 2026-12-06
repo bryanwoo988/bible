@@ -449,7 +449,7 @@ textarea.note-input:focus { border-color: var(--accent); }
 
 /* Toast */
 .toast {
-  position: fixed; z-index: 60; left: 50%; bottom: calc(90px + var(--safe-b)); transform: translateX(-50%);
+  position: fixed; z-index: 60; pointer-events: none; left: 50%; bottom: calc(90px + var(--safe-b)); transform: translateX(-50%);
   background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-size: 14px;
   box-shadow: var(--shadow); max-width: calc(100% - 32px); text-align: center; animation: fade 0.2s;
 }
@@ -822,8 +822,8 @@ body.text-en .pr-focus .pr-e { margin-top: 0; font-size: calc(var(--fs) + 2px); 
 .pr-tools button svg { width: 24px; height: 24px; }
 .pr-tools button.on { color: var(--accent); }
 .pr-tools button.on svg { fill: currentColor; }
-.pr-tools .pr-play { width: 54px; height: 54px; min-width: 0; border-radius: 27px; background: var(--accent); color: #fff; justify-content: center; }
-.pr-tools .pr-play svg { fill: currentColor; stroke: none; }
+.pr-tools .pr-play svg { fill: currentColor; stroke: none; width: 22px; height: 22px; }
+.pr-tools .pr-play svg + span { margin-top: 2px; }
 .pr-nav { display: flex; gap: 10px; }
 .pr-nav button { flex: 1; padding: 13px; border-radius: 12px; background: var(--surface-2); font-size: 16px; }
 .pr-nav button.next { background: var(--accent); color: #fff; font-weight: 600; }
@@ -846,3 +846,96 @@ body.text-en .pr-focus .pr-e { margin-top: 0; font-size: calc(var(--fs) + 2px); 
 .ver-links a { color: var(--accent); }
 /* The shared "new version" bar (whatsnew.js) sits above the bottom bar. */
 .wn-bar { bottom: calc(var(--nav-h) + var(--safe-b) + 10px) !important; }
+
+/* ---------- 收藏 (folders of saved passages) ---------- */
+.pr-v { cursor: pointer; }
+.pr-foot { display: flex; justify-content: flex-end; margin: 2px -6px -8px 0; }
+.pr-save { width: 38px; height: 34px; display: grid; place-items: center; color: var(--muted); border-radius: 10px; }
+.pr-save svg { width: 20px; height: 20px; }
+.pr-save.on { color: var(--accent); }
+.pr-save.on svg { fill: currentColor; }
+
+.fav-pick { list-style: none; margin: 6px 0 4px; padding: 0; }
+.fav-pick button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 4px; border-bottom: 1px solid var(--line); text-align: left; font-size: 16px; }
+.fav-pick svg { width: 20px; height: 20px; color: var(--accent); flex: none; }
+.fav-pick .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fav-pick .ct { color: var(--muted); font-size: 14px; }
+.fav-pick .ck { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); flex: none; display: grid; place-items: center; }
+.fav-pick .on .ck { background: var(--accent); border-color: var(--accent); }
+.fav-pick .on .ck::after { content: ""; width: 6px; height: 11px; border: solid #fff; border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
+.fav-pick .some .ck::after { content: ""; width: 10px; height: 2px; background: var(--accent); }
+.fav-new-btn { display: flex; align-items: center; gap: 10px; padding: 12px 4px; color: var(--accent); font-size: 16px; font-weight: 600; }
+.fav-new-btn svg { width: 20px; height: 20px; }
+.fav-form { display: flex; gap: 8px; align-items: center; margin: 10px 0; }
+.fav-form input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+.fav-form .btn { flex: none; }
+.fav-add { margin: 0 0 8px; }
+.fav-del { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
+
+.fav-row { align-items: center !important; }
+.fav-row .main { text-align: left; }
+.fav-row .hint { color: var(--muted); font-weight: 400; font-size: 13px; }
+.fav-ic, .drag, .fav-go { flex: none; display: grid; place-items: center; color: var(--muted); }
+.fav-ic svg { width: 20px; height: 20px; color: var(--accent); }
+.fav-ic { width: 32px; }
+.drag { width: 32px; height: 40px; touch-action: none; cursor: grab; }
+.drag svg, .fav-go svg { width: 18px; height: 18px; }
+.fav-go { margin-left: -6px; }
+.fav-sort li { background: var(--bg); position: relative; }
+.fav-sort li.dragging { z-index: 5; box-shadow: 0 6px 18px rgba(0,0,0,.15); border-radius: 10px; }
+.fav-sort li.empty-state { border: 0; }
+.page-more { width: 40px; height: 36px; display: grid; place-items: center; color: var(--accent); }
+.page-more svg { width: 22px; height: 22px; }
+
+/* 我的: the tabs dock at the bottom, above the navigation */
+.lib-dock {
+  position: fixed; z-index: 30; left: 0; right: 0; bottom: calc(var(--nav-h) + var(--safe-b));
+  background: var(--bg); border-top: 1px solid var(--line); padding: 8px 16px;
+}
+.lib-dock .seg { max-width: 720px; margin: 0 auto; }
+#lib-list { padding-bottom: 64px; }
+/* While typing (the keyboard is up) the dock would float over the text: hide it. */
+body:has(#lib-list input:focus) .lib-dock { display: none; }
+
+/* Prayer passage: marks on words and verses, notes, the verses around it */
+.pr-v .t, .pr-focus .t { border-radius: 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.t[data-vh="yellow"] { background: var(--hl-yellow); }
+.t[data-vu="yellow"] { text-decoration: underline 2px var(--ul-yellow); text-underline-offset: 0.28em; }
+.t[data-vh="green"] { background: var(--hl-green); }
+.t[data-vu="green"] { text-decoration: underline 2px var(--ul-green); text-underline-offset: 0.28em; }
+.t[data-vh="blue"] { background: var(--hl-blue); }
+.t[data-vu="blue"] { text-decoration: underline 2px var(--ul-blue); text-underline-offset: 0.28em; }
+.t[data-vh="pink"] { background: var(--hl-pink); }
+.t[data-vu="pink"] { text-decoration: underline 2px var(--ul-pink); text-underline-offset: 0.28em; }
+.t[data-vh="orange"] { background: var(--hl-orange); }
+.t[data-vu="orange"] { text-decoration: underline 2px var(--ul-orange); text-underline-offset: 0.28em; }
+.pr-focus #pr-text ::selection { background: rgba(80, 140, 255, 0.35); }
+.pr-note {
+  display: flex; gap: 10px; align-items: flex-start; width: 100%; margin-top: 14px; padding: 10px 12px; border-radius: 12px;
+  background: var(--accent-soft); color: var(--text); text-align: left;
+}
+.pr-note + .pr-note { margin-top: 8px; }
+.pr-note svg { width: 18px; height: 18px; color: var(--accent); flex: none; margin-top: 2px; }
+.pr-note > span { min-width: 0; }
+.pr-note-h { display: block; font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-note-t { display: block; font-size: 15px; line-height: 1.55; margin-top: 2px; white-space: pre-wrap; }
+.pr-hint { text-align: center; color: var(--muted); font-size: 12.5px; margin: 22px 0 0; }
+.pr-ctx:empty { display: none; }
+.pr-ctx { color: var(--muted); font-size: 15px; line-height: 1.6; }
+#pr-before { margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px dashed var(--line); }
+#pr-after { margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.pr-ctx-h { font-size: 12px; font-weight: 600; letter-spacing: .04em; margin-bottom: 6px; }
+.pr-cv { margin: 6px 0; }
+.pr-cv sup { font-size: 11px; margin-right: 4px; color: var(--accent); }
+.pr-ce { display: block; font-size: 13.5px; opacity: .85; }
+body.text-zh .pr-ce { display: none; }
+body.text-en .pr-cz { display: none; }
+.pr-ctx-all { display: block; margin: 10px 0 0 auto; color: var(--accent); font-size: 14px; font-weight: 600; }
+.ctx-open #pr-text { background: var(--accent-soft); border-radius: 14px; padding: 12px 14px !important; }
+.ctx-open #pr-text .pr-note { background: var(--bg); }
+.h-pray svg { width: 15px; height: 15px; vertical-align: -2px; margin-right: 4px; color: var(--accent); }
+
+/* Selecting words on the prayer page: its own bar steps aside for the reader's action bar */
+body.page-open.selecting .actionbar:not([hidden]) { display: block !important; z-index: 40; }
+body.page-open .actionbar [data-act="read"] { display: none; }
+body.selecting .pr-ctl { visibility: hidden; }
