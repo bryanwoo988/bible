@@ -964,8 +964,8 @@ body.text-en .pr-focus .pr-e { margin-top: 0; font-size: calc(var(--fs) + 2px); 
   background: var(--bg); border-top: 1px solid var(--line); padding: 8px 16px 12px;
 }
 .pr-ctl > * { max-width: 720px; margin-left: auto; margin-right: auto; }
-.pr-tools { display: flex; justify-content: center; align-items: center; gap: 36px; margin-bottom: 10px; }
-.pr-tools button { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); min-width: 64px; }
+.pr-tools { display: flex; justify-content: center; align-items: center; gap: clamp(12px, 5vw, 32px); margin-bottom: 10px; }
+.pr-tools button { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); min-width: 56px; }
 .pr-tools button svg { width: 24px; height: 24px; }
 .pr-tools button.on { color: var(--accent); }
 .pr-tools button.on svg { fill: currentColor; }
@@ -1150,3 +1150,47 @@ body:has(.pr-sn textarea:focus) .pr-ctl { display: none; }
 .sel-dock button:disabled { opacity: .35; }
 .sel-open #fav-items { padding-bottom: 80px; }
 .fav-pick button > svg:last-child { width: 16px; height: 16px; color: var(--muted); }
+
+/* ---------- Verse pictures (share sheet) ---------- */
+.sh-prev { display: flex; justify-content: center; align-items: center; padding: 4px 0 14px; height: min(44vh, 340px); }
+.sh-prev canvas { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; border-radius: 6px; box-shadow: 0 8px 26px rgba(40, 25, 10, .22); }
+.sh-looks { display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 12px; margin: 0 -2px; scrollbar-width: none; }
+.sh-looks::-webkit-scrollbar { display: none; }
+.sh-looks button { flex: 1 0 auto; min-width: 48px; display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.sh-looks button i { width: 46px; height: 46px; border-radius: 12px; display: block; box-shadow: 0 0 0 1px var(--line); }
+.sh-looks button.on { color: var(--text); font-weight: 600; }
+.sh-looks button.on i { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+.sh-row { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
+.sh-row > span { min-width: 3.2em; flex: none; font-size: 14px; color: var(--text-2); }
+.sh-row .seg { flex: 1; }
+.sh-row .seg button { flex: 1; padding-left: 4px; padding-right: 4px; }
+.sh-sw { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; font-size: 14px; color: var(--text-2); text-align: left; }
+.sh-sw + .sh-sw { border-top: 1px solid var(--line); }
+.sh-sw b { flex: none; width: 46px; height: 28px; border-radius: 14px; background: var(--line); position: relative; transition: background .2s; }
+.sh-sw b::after { content: ""; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); transition: transform .2s; }
+.sh-sw[aria-checked="true"] b { background: var(--accent); }
+.sh-sw[aria-checked="true"] b::after { transform: translateX(18px); }
+.sh-go { width: 100%; height: 50px; border-radius: 14px; font-size: 17px; font-weight: 700; margin-top: 10px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.sh-go svg { width: 20px; height: 20px; stroke: currentColor; }
+
+/* ---------- Search on 我的 ---------- */
+.msearch { position: relative; margin: 0 0 12px; }
+.msearch input { width: 100%; height: 42px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); padding: 0 40px 0 38px; font-size: 16px; color: var(--text); -webkit-appearance: none; appearance: none; }
+.msearch input::-webkit-search-cancel-button { display: none; }
+.msearch input:focus { outline: none; border-color: var(--accent); }
+.msearch > svg { position: absolute; left: 11px; top: 11px; width: 20px; height: 20px; color: var(--muted); pointer-events: none; }
+.msearch .x { position: absolute; right: 6px; top: 6px; width: 30px; height: 30px; display: grid; place-items: center; font-size: 13px; color: var(--surface); }
+.msearch .x::before { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: var(--muted); opacity: .7; z-index: -1; }
+.msearch .x { isolation: isolate; }
+#lib-list mark { background: color-mix(in srgb, var(--accent) 24%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
+.m-tag { display: inline-block; font-size: 11.5px; font-weight: 500; border-radius: 6px; padding: 1px 6px; background: var(--surface-2); color: var(--text-2); margin-left: 4px; vertical-align: 1px; }
+body:has(#me-q:focus) .lib-dock { display: none; }
+.ab-actions .done { white-space: nowrap; }
+/* Small phones (iPhone SE): the two rows of the action bar still fit */
+@media (max-width: 360px) {
+  .ab-row { gap: 8px; }
+  .colors { gap: 5px; }
+  .colors button { width: 26px; height: 26px; }
+  .actionbar .seg.small button { padding: 6px 7px; }
+  .ab-actions button { font-size: 11px; }
+}
