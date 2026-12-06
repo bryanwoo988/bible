@@ -40,6 +40,9 @@ export const state = {
   // 收藏: folders of saved passages, in the user's order. The first is always
   // 未分类 (id "inbox", no name). Items are "b.c.v" or "b.c.v-to" for a passage.
   folders: loadFolders(),
+  // 祷告: topics the user made { id, name, items }, passages added to built-in
+  // topics (extra: topic id -> items), and side notes ("topic|item" -> { text, t, done? }).
+  pray: loadPray(),
   history: load("history", []), // [{ b, c, v, t }] newest first
 };
 
@@ -49,6 +52,12 @@ function loadFolders() {
   if (Array.isArray(f) && f[0]?.id === "inbox") return f;
   const bm = load("bookmarks", {});
   return [{ id: "inbox", name: "", items: Object.keys(bm).sort((a, z) => bm[z] - bm[a]) }];
+}
+
+function loadPray() {
+  const p = load("pray", null) || {};
+  const obj = (x) => (x && typeof x === "object" && !Array.isArray(x) ? x : {});
+  return { topics: Array.isArray(p.topics) ? p.topics : [], extra: obj(p.extra), notes: obj(p.notes) };
 }
 
 const validTab = (t) => t && Number.isInteger(t.b) && t.b >= 0 && t.b < 66 && Number.isInteger(t.c) && t.c >= 1;
@@ -149,6 +158,7 @@ export function exportBackup() {
     rnotes: state.rnotes,
     notes: state.notes,
     folders: state.folders,
+    pray: state.pray,
     // For older versions of the app, which only know bookmarks.
     bookmarks: Object.fromEntries(state.folders.flatMap((f) => f.items).map((k) => [k.split("-")[0], 1])),
     history: state.history,
@@ -190,14 +200,48 @@ export function importBackup(data) {
   Object.assign(state.ranges, valid(data.ranges, okId, okRange));
   Object.assign(state.rnotes, valid(data.rnotes, okId, okNote));
   mergeFolders(data);
+  mergePray(data.pray);
   const seen = new Set(state.history.map((h) => h.t));
   const history = Array.isArray(data.history) ? data.history.filter((h) => isObj(h) && okPlace(h.b, h.c, h.v) && okTime(h.t) &&
     (h.p === undefined || (typeof h.p === "string" && /^\w{1,20}$/.test(h.p) && nat(h.k + 1, 50) && nat(h.to, 200)))) : [];
   state.history = [...state.history, ...history.filter((h) => !seen.has(h.t))]
     .sort((a, b) => b.t - a.t)
     .slice(0, MAX_HISTORY);
-  persist("marks", "ranges", "rnotes", "notes", "folders", "history");
+  persist("marks", "ranges", "rnotes", "notes", "folders", "pray", "history");
 }
+
+/** Add a backup's prayer topics (same name: merged), added passages and side notes. */
+function mergePray(p) {
+  if (!isObj(p)) return;
+  const okTopicId = (id) => typeof id === "string" && /^\w{1,20}$/.test(id);
+  const add = (list, items) => {
+    if (Array.isArray(items)) for (const k of items) if (okItem(k) && !list.includes(k)) list.push(k);
+  };
+  const ids = {}; // backup topic id -> ours
+  if (Array.isArray(p.topics)) {
+    for (const x of p.topics) {
+      if (!isObj(x) || !okTopicId(x.id) || typeof x.name !== "string" || !x.name.trim()) continue;
+      const name = x.name.trim().slice(0, 60);
+      let mine = state.pray.topics.find((y) => y.name === name);
+      if (!mine) state.pray.topics.push((mine = { id: state.pray.topics.some((y) => y.id === x.id) ? newTopicId() : x.id, name, items: [] }));
+      add(mine.items, x.items);
+      ids[x.id] = mine.id;
+    }
+  }
+  if (isObj(p.extra)) {
+    for (const [id, items] of Object.entries(p.extra)) if (okTopicId(id)) add((state.pray.extra[id] ||= []), items);
+  }
+  if (isObj(p.notes)) {
+    for (const [key, n] of Object.entries(p.notes)) {
+      const [id, item] = key.split("|");
+      if (!okTopicId(id) || !okItem(item) || !okNote(n) || (n.done !== undefined && !okTime(n.done))) continue;
+      const k = `${ids[id] || id}|${item}`;
+      if (!state.pray.notes[k]) state.pray.notes[k] = { text: n.text, t: n.t, ...(n.done ? { done: n.done } : {}) };
+    }
+  }
+}
+
+export const newTopicId = () => "u" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 /** Add a backup's folders to ours (same name: merged), or its old bookmarks to 未分类. */
 function mergeFolders(data) {

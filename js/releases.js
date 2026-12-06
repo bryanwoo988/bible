@@ -3,6 +3,29 @@
 // once, and Settings → "What's new" lists them all (whatsnew.js).
 export const RELEASES = [
   {
+    v: "1.11.0", date: "2026-12-06",
+    notes: {
+      zh: [
+        "可以自己建祷告主题：「祷告」最上面的「我的主题」→「＋ 新主题」，例如「为妈妈的健康」；可以改名、删除",
+        "读经页选好经文后按「祷告」，就能把经文加进任何祷告主题（自己建的或原本的都可以）；在主题里也可以直接输入经文加入",
+        "你加的经文会标上「我加的」，可以拿掉，也能按住 ≡ 拖动排列",
+        "每段祷告经文都可以写「小记」：直接在卡片里写，不会跳出新视窗；祷告蒙应允时勾选「已蒙应允 ✓」。小记也会出现在逐段默念和「我的 → 笔记」里",
+      ],
+      zht: [
+        "可以自己建禱告主題：「禱告」最上面的「我的主題」→「＋ 新主題」，例如「為媽媽的健康」；可以改名、刪除",
+        "讀經頁選好經文後按「禱告」，就能把經文加進任何禱告主題（自己建的或原本的都可以）；在主題裡也可以直接輸入經文加入",
+        "你加的經文會標上「我加的」，可以拿掉，也能按住 ≡ 拖動排列",
+        "每段禱告經文都可以寫「小記」：直接在卡片裡寫，不會跳出新視窗；禱告蒙應允時勾選「已蒙應允 ✓」。小記也會出現在逐段默念和「我的 → 筆記」裡",
+      ],
+      en: [
+        "Make your own prayer topics: in Pray, under My topics, tap “+ New topic” (such as “Mum's health”); rename or delete them any time",
+        "Select verses in the Bible and tap “Pray” to add them to any prayer topic, your own or a built-in one; or type a reference inside a topic",
+        "Passages you add are marked “Added by you”; remove them, or hold ≡ to drag them into order",
+        "Write a side note on any passage in a topic, right on its card with no extra window, and tick “Answered ✓” when the prayer is answered. Side notes also show in Pray through and in Mine → Notes",
+      ],
+    },
+  },
+  {
     v: "1.10.0", date: "2026-12-06",
     notes: {
       zh: [
