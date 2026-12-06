@@ -238,4 +238,7 @@ export default {
   "fav.added": "Added {ref}",
   "fav.remove": "Remove",
   "fav.empty": "This folder is empty.<br>Type a verse above, or tap “Save” on a verse to put it here.",
+  "pray.selectHint": "Press and hold the text to highlight words or add a note",
+  "pray.hideContext": "Hide",
+  "pray.wholeChapter": "Read the whole chapter",
 };

@@ -822,8 +822,8 @@ body.text-en .pr-focus .pr-e { margin-top: 0; font-size: calc(var(--fs) + 2px); 
 .pr-tools button svg { width: 24px; height: 24px; }
 .pr-tools button.on { color: var(--accent); }
 .pr-tools button.on svg { fill: currentColor; }
-.pr-tools .pr-play { width: 54px; height: 54px; min-width: 0; border-radius: 27px; background: var(--accent); color: #fff; justify-content: center; }
-.pr-tools .pr-play svg { fill: currentColor; stroke: none; }
+.pr-tools .pr-play svg { fill: currentColor; stroke: none; width: 22px; height: 22px; }
+.pr-tools .pr-play svg + span { margin-top: 2px; }
 .pr-nav { display: flex; gap: 10px; }
 .pr-nav button { flex: 1; padding: 13px; border-radius: 12px; background: var(--surface-2); font-size: 16px; }
 .pr-nav button.next { background: var(--accent); color: #fff; font-weight: 600; }
@@ -896,3 +896,46 @@ body.text-en .pr-focus .pr-e { margin-top: 0; font-size: calc(var(--fs) + 2px); 
 #lib-list { padding-bottom: 64px; }
 /* While typing (the keyboard is up) the dock would float over the text: hide it. */
 body:has(#lib-list input:focus) .lib-dock { display: none; }
+
+/* Prayer passage: marks on words and verses, notes, the verses around it */
+.pr-v .t, .pr-focus .t { border-radius: 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.t[data-vh="yellow"] { background: var(--hl-yellow); }
+.t[data-vu="yellow"] { text-decoration: underline 2px var(--ul-yellow); text-underline-offset: 0.28em; }
+.t[data-vh="green"] { background: var(--hl-green); }
+.t[data-vu="green"] { text-decoration: underline 2px var(--ul-green); text-underline-offset: 0.28em; }
+.t[data-vh="blue"] { background: var(--hl-blue); }
+.t[data-vu="blue"] { text-decoration: underline 2px var(--ul-blue); text-underline-offset: 0.28em; }
+.t[data-vh="pink"] { background: var(--hl-pink); }
+.t[data-vu="pink"] { text-decoration: underline 2px var(--ul-pink); text-underline-offset: 0.28em; }
+.t[data-vh="orange"] { background: var(--hl-orange); }
+.t[data-vu="orange"] { text-decoration: underline 2px var(--ul-orange); text-underline-offset: 0.28em; }
+.pr-focus #pr-text ::selection { background: rgba(80, 140, 255, 0.35); }
+.pr-note {
+  display: flex; gap: 10px; align-items: flex-start; width: 100%; margin-top: 14px; padding: 10px 12px; border-radius: 12px;
+  background: var(--accent-soft); color: var(--text); text-align: left;
+}
+.pr-note + .pr-note { margin-top: 8px; }
+.pr-note svg { width: 18px; height: 18px; color: var(--accent); flex: none; margin-top: 2px; }
+.pr-note > span { min-width: 0; }
+.pr-note-h { display: block; font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-note-t { display: block; font-size: 15px; line-height: 1.55; margin-top: 2px; white-space: pre-wrap; }
+.pr-hint { text-align: center; color: var(--muted); font-size: 12.5px; margin: 22px 0 0; }
+.pr-ctx:empty { display: none; }
+.pr-ctx { color: var(--muted); font-size: 15px; line-height: 1.6; }
+#pr-before { margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px dashed var(--line); }
+#pr-after { margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.pr-ctx-h { font-size: 12px; font-weight: 600; letter-spacing: .04em; margin-bottom: 6px; }
+.pr-cv { margin: 6px 0; }
+.pr-cv sup { font-size: 11px; margin-right: 4px; color: var(--accent); }
+.pr-ce { display: block; font-size: 13.5px; opacity: .85; }
+body.text-zh .pr-ce { display: none; }
+body.text-en .pr-cz { display: none; }
+.pr-ctx-all { display: block; margin: 10px 0 0 auto; color: var(--accent); font-size: 14px; font-weight: 600; }
+.ctx-open #pr-text { background: var(--accent-soft); border-radius: 14px; padding: 12px 14px !important; }
+.ctx-open #pr-text .pr-note { background: var(--bg); }
+.h-pray svg { width: 15px; height: 15px; vertical-align: -2px; margin-right: 4px; color: var(--accent); }
+
+/* Selecting words on the prayer page: its own bar steps aside for the reader's action bar */
+body.page-open.selecting .actionbar:not([hidden]) { display: block !important; z-index: 40; }
+body.page-open .actionbar [data-act="read"] { display: none; }
+body.selecting .pr-ctl { visibility: hidden; }

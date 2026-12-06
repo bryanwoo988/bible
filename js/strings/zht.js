@@ -238,4 +238,7 @@ export default {
   "fav.added": "已加入 {ref}",
   "fav.remove": "移出",
   "fav.empty": "這個資料夾還是空的。<br>在上面輸入經文，或在經文上按「收藏」放進來。",
+  "pray.selectHint": "長按經文可以選字來畫線或寫筆記",
+  "pray.hideContext": "收起",
+  "pray.wholeChapter": "讀整章",
 };

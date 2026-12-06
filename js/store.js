@@ -85,11 +85,23 @@ const MAX_HISTORY = 1000;
 export function recordHistory(b, c, v) {
   const now = Date.now();
   const last = state.history[0];
-  if (last && last.b === b && last.c === c && now - last.t < MERGE_MS) {
+  if (last && !last.p && last.b === b && last.c === c && now - last.t < MERGE_MS) {
     last.v = v;
     last.t = now;
   } else {
     state.history.unshift({ b, c, v, t: now });
+    if (state.history.length > MAX_HISTORY) state.history.length = MAX_HISTORY;
+  }
+  persist("history");
+}
+
+/** A passage prayed on the prayer page: topic id p, passage number k. */
+export function recordPrayer(p, k, r) {
+  const now = Date.now();
+  const last = state.history[0];
+  if (last && last.p === p && last.k === k && now - last.t < MERGE_MS) last.t = now;
+  else {
+    state.history.unshift({ b: r.b, c: r.c, v: r.v, to: r.to, p, k, t: now });
     if (state.history.length > MAX_HISTORY) state.history.length = MAX_HISTORY;
   }
   persist("history");
@@ -179,7 +191,8 @@ export function importBackup(data) {
   Object.assign(state.rnotes, valid(data.rnotes, okId, okNote));
   mergeFolders(data);
   const seen = new Set(state.history.map((h) => h.t));
-  const history = Array.isArray(data.history) ? data.history.filter((h) => isObj(h) && okPlace(h.b, h.c, h.v) && okTime(h.t)) : [];
+  const history = Array.isArray(data.history) ? data.history.filter((h) => isObj(h) && okPlace(h.b, h.c, h.v) && okTime(h.t) &&
+    (h.p === undefined || (typeof h.p === "string" && /^\w{1,20}$/.test(h.p) && nat(h.k + 1, 50) && nat(h.to, 200)))) : [];
   state.history = [...state.history, ...history.filter((h) => !seen.has(h.t))]
     .sort((a, b) => b.t - a.t)
     .slice(0, MAX_HISTORY);
