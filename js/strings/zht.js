@@ -272,4 +272,6 @@ export default {
   "fav.merged": "已合併成 {ref}",
   "fav.delSelConfirm": "從這個資料夾刪除 {n} 段經文？",
   "fav.deleted": "已刪除 {n} 段",
+  "fav.removeConfirm": "從這個資料夾刪除 {ref}？",
+  "fav.removed": "已刪除 {ref}",
 };

@@ -2501,6 +2501,18 @@ function savedVerses() {
 function saveFolders() {
   savedSet = null;
   persist("folders");
+  syncRibbons();
+}
+/** The reader is kept while other pages are open: put its ribbons right again. */
+function syncRibbons() {
+  const tab = activeTab();
+  if (!tab) return;
+  for (const el of chapterEl.querySelectorAll(".v[data-v]")) {
+    const on = savedVerses().has(vkey(tab.b, tab.c, Number(el.dataset.v)));
+    const rib = el.querySelector(":scope > .bm-ribbon");
+    if (on && !rib) el.insertAdjacentHTML("afterbegin", `<span class="bm-ribbon" aria-label="${t("act.bookmark")}"></span>`);
+    if (!on && rib) rib.remove();
+  }
 }
 
 /** Selected verses as passages: 3, 4, 5 and 8 → "b.c.3-5" and "b.c.8". */
@@ -2853,8 +2865,11 @@ function openFolder(id) {
     }
     const rm = e.target.closest("[data-rm]");
     if (rm) {
-      f.items = f.items.filter((k) => k !== rm.dataset.rm);
+      const k = rm.dataset.rm;
+      if (!confirm(t("fav.removeConfirm", { ref: itemRef(k) }))) return;
+      f.items = f.items.filter((x) => x !== k);
       saveFolders();
+      toast(t("fav.removed", { ref: itemRef(k) }));
       return draw();
     }
     const g = e.target.closest("[data-go]");
