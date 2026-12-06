@@ -18,7 +18,7 @@ def convert(src, dst, config):
     lines = text.split("\n")
     if lines[0].startswith("//"):
         lines = lines[1:]
-    out = HEADER + OpenCC(config).convert("\n".join(lines)).replace("臺灣", "台灣")
+    out = HEADER + OpenCC(config).convert("\n".join(lines)).replace("臺灣", "台灣").replace("賬號", "帳號").replace("退出登入", "登出").replace("這臺", "這台")
     with open(os.path.join(ROOT, dst), "w", encoding="utf-8") as fh:
         fh.write(out)
 

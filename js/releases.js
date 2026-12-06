@@ -3,6 +3,29 @@
 // once, and Settings → "What's new" lists them all (whatsnew.js).
 export const RELEASES = [
   {
+    v: "1.16.0", date: "2026-12-06",
+    notes: {
+      zh: [
+        "可以用 Google 登录了：笔记、画线、收藏、祷告主题和阅读记录会在手机、电脑和 iPad 之间自动同步。在任何一台设备上修改或删除，其他设备也会跟着更新",
+        "登录后，底部的「设定」会换成你的 Google 头像；设定最上面显示账号、同步状态、「立即同步」和「退出登录」",
+        "不登录也可以照常使用，资料只存在这台设备上；退出登录后，这台设备上的资料也会保留",
+        "新的启动画面和第一次打开时的欢迎页",
+      ],
+      zht: [
+        "可以用 Google 登入了：筆記、畫線、收藏、禱告主題和閱讀記錄會在手機、電腦和 iPad 之間自動同步。在任何一台裝置上修改或刪除，其他裝置也會跟著更新",
+        "登入後，底部的「設定」會換成你的 Google 頭像；設定最上面顯示帳號、同步狀態、「立即同步」和「登出」",
+        "不登入也可以照常使用，資料只存在這台裝置上；登出後，這台裝置上的資料也會保留",
+        "新的啟動畫面和第一次打開時的歡迎頁",
+      ],
+      en: [
+        "Sign in with Google: your notes, highlights, saved passages, prayer topics and reading history stay in sync on your phone, computer and iPad. Change or delete something on one device and the others follow",
+        "Once signed in, Settings in the bottom bar shows your Google photo, and the top of Settings shows your account, sync status, Sync now and Sign out",
+        "Everything still works without signing in, with your data kept on this device; signing out keeps what's on this device too",
+        "A new launch screen and a new welcome page the first time you open the app",
+      ],
+    },
+  },
+  {
     v: "1.15.2", date: "2026-12-06",
     notes: {
       zh: [

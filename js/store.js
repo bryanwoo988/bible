@@ -68,8 +68,13 @@ if (!Array.isArray(state.tabs) || !state.tabs.length) {
 }
 state.activeTab = Math.min(Math.max(0, state.activeTab), state.tabs.length - 1);
 
+const persistListeners = [];
+/** Called with the keys after every save (cloud sync listens). */
+export const onPersist = (fn) => persistListeners.push(fn);
+
 export function persist(...keys) {
   for (const k of keys) save(k, state[k]);
+  for (const fn of persistListeners) fn(keys);
 }
 
 export const vkey = (b, c, v) => `${b}.${c}.${v}`;
