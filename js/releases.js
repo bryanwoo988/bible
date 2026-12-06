@@ -3,6 +3,26 @@
 // once, and Settings → "What's new" lists them all (whatsnew.js).
 export const RELEASES = [
   {
+    v: "1.12.0", date: "2026-12-06",
+    notes: {
+      zh: [
+        "收藏文件夹可以一次选好几段：点右上角「选择」，或长按一段经文；还有「全选」",
+        "选好后可以「移到…」或「复制到…」别的文件夹（也能马上建新文件夹），或一次删除",
+        "同一章里连在一起的经文（例如太6:10、6:11、6:12、6:13）可以「合并成一段」，变成太6:10–13",
+      ],
+      zht: [
+        "收藏資料夾可以一次選好幾段：點右上角「選擇」，或長按一段經文；還有「全選」",
+        "選好後可以「移到…」或「複製到…」別的資料夾（也能馬上建新資料夾），或一次刪除",
+        "同一章裡連在一起的經文（例如太6:10、6:11、6:12、6:13）可以「合併成一段」，變成太6:10–13",
+      ],
+      en: [
+        "Select several passages in a saved folder at once: tap “Select” at the top right, or hold a passage; “Select all” is there too",
+        "Then move or copy them to another folder (or a new one), or delete them together",
+        "Verses next to each other in one chapter (say Matthew 6:10, 6:11, 6:12 and 6:13) can be merged into one passage, Matthew 6:10–13",
+      ],
+    },
+  },
+  {
     v: "1.11.0", date: "2026-12-06",
     notes: {
       zh: [

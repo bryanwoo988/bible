@@ -976,3 +976,27 @@ body:has(.pr-sn textarea:focus) .pr-ctl { display: none; }
 .row .sub.pr-sn-ok { color: #2e8b57; }
 .pr-ref:has(.drag) > :nth-child(2) { font-weight: 600; color: var(--accent); }
 .pr-ref:has(.drag) > :first-child { color: var(--muted); font-weight: 400; }
+
+/* 收藏 folder: 选择 several passages */
+.page-text { color: var(--accent); font-weight: 600; font-size: 16px; padding: 6px 8px; }
+.sel-bar { display: flex; align-items: center; justify-content: space-between; margin: 4px 2px 8px; min-height: 44px; font-weight: 600; }
+.sel-bar button { color: var(--accent); font-weight: 600; padding: 6px 4px; }
+.fav-sort .main { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.sel-ck { display: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line); flex: none; place-items: center; margin: 0 4px; }
+.fav-sort.selecting .sel-ck { display: grid; }
+.fav-sort.selecting .drag, .fav-sort.selecting .del { display: none; }
+.fav-sort.selecting li { cursor: pointer; }
+.fav-sort.selecting li.on { background: var(--accent-soft); }
+.fav-sort li.on .sel-ck { background: var(--accent); border-color: var(--accent); }
+.fav-sort li.on .sel-ck::after { content: ""; width: 6px; height: 11px; border: solid #fff; border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
+.sel-dock {
+  position: fixed; z-index: 30; left: 0; right: 0; bottom: calc(var(--nav-h) + var(--safe-b));
+  background: var(--bg); border-top: 1px solid var(--line); padding: 8px 12px; display: flex; justify-content: space-around;
+}
+.sel-dock[hidden] { display: none; }
+.sel-dock button { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: var(--text-2); min-width: 64px; }
+.sel-dock button svg { width: 22px; height: 22px; }
+.sel-dock button.danger { color: #c0392b; }
+.sel-dock button:disabled { opacity: .35; }
+.sel-open #fav-items { padding-bottom: 80px; }
+.fav-pick button > svg:last-child { width: 16px; height: 16px; color: var(--muted); }

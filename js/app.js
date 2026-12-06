@@ -2718,31 +2718,139 @@ function drawFolders(list) {
   };
 }
 
-/** One folder: its passages in the user's order, to open, reorder, remove or add to. */
+/** One folder: its passages in the user's order, to open, reorder, remove or add to;
+ *  in 选择 mode several at once can be moved, copied, merged into one passage or deleted. */
 function openFolder(id) {
   const f = folderById(id);
   if (!f) return openMePage();
-  const body = openPage("me", folderName(f), `<form class="fav-form fav-add"><input id="fav-ref" placeholder="${t("fav.addPh")}" enterkeyhint="done" autocomplete="off">
-      <button class="btn primary">${t("fav.add")}</button></form>
-    <ul class="list fav-sort" id="fav-items"></ul>`,
-    { back: { label: t("tab.me"), onClick: openMePage }, actions: f.id === "inbox" ? "" : `<button class="page-more" id="fav-more" aria-label="${t("fav.edit")}">${ICON.more}</button>` });
+  const body = openPage("me", folderName(f), `<div id="fav-top"></div>
+    <ul class="list fav-sort" id="fav-items"></ul>
+    <div class="sel-dock" id="sel-dock" hidden>
+      <button data-sel-act="move">${ICON.folder}<span>${t("fav.moveTo")}</span></button>
+      <button data-sel-act="copy"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg><span>${t("fav.copyTo")}</span></button>
+      <button data-sel-act="merge"><svg viewBox="0 0 24 24"><path d="M12 3v6m-3-3 3 3 3-3M12 21v-6m-3 3 3-3 3 3M4 12h16"/></svg><span>${t("fav.merge")}</span></button>
+      <button data-sel-act="delete" class="danger">${ICON.trash}<span>${t("delete")}</span></button>
+    </div>`,
+    { back: { label: t("tab.me"), onClick: openMePage }, actions: `<button class="page-text" id="fav-sel"></button>${f.id === "inbox" ? "" : `<button class="page-more" id="fav-more" aria-label="${t("fav.edit")}">${ICON.more}</button>`}` });
   here = ["folder", id];
   $("#fav-more")?.addEventListener("click", () => openFolderEdit(f, (what) => (what === "deleted" ? openMePage() : openFolder(id))));
   const ul = $("#fav-items", body);
+  const dock = $("#sel-dock", body);
+  let selecting = false;
+  const picked = new Set();
+
+  const mergeable = () => {
+    const rs = [...picked].map(parseItem).sort((a, z) => a.v - z.v);
+    if (rs.length < 2 || rs.some((r) => r.b !== rs[0].b || r.c !== rs[0].c)) return null;
+    let to = rs[0].to;
+    for (const r of rs.slice(1)) {
+      if (r.v > to + 1) return null; // a gap: not one passage
+      to = Math.max(to, r.to);
+    }
+    return itemKey(rs[0].b, rs[0].c, rs[0].v, to);
+  };
+  const drawTop = () => {
+    $("#fav-sel").textContent = t(selecting ? "act.done" : "fav.select");
+    $("#fav-sel").hidden = !f.items.length && !selecting;
+    $("#fav-top", body).innerHTML = selecting
+      ? `<div class="sel-bar"><span>${t("fav.selected", { n: picked.size })}</span>
+          <button data-sel-all>${t(picked.size === f.items.length && f.items.length ? "fav.none" : "fav.all")}</button></div>`
+      : `<form class="fav-form fav-add"><input id="fav-ref" placeholder="${t("fav.addPh")}" enterkeyhint="done" autocomplete="off">
+          <button class="btn primary">${t("fav.add")}</button></form>`;
+    dock.hidden = !selecting;
+    ul.classList.toggle("selecting", selecting);
+    body.classList.toggle("sel-open", selecting);
+    for (const b of $$("[data-sel-act]", dock)) b.disabled = !picked.size;
+    $('[data-sel-act="merge"]', dock).hidden = !mergeable();
+  };
   const draw = () => {
+    for (const k of [...picked]) if (!f.items.includes(k)) picked.delete(k);
+    drawTop();
     if (!f.items.length) return (ul.innerHTML = `<li class="empty-state">${t("fav.empty")}</li>`);
-    ul.innerHTML = f.items.map((k) => `<li data-id="${k}"><div class="row fav-row">
+    ul.innerHTML = f.items.map((k) => `<li data-id="${k}" class="${picked.has(k) ? "on" : ""}"><div class="row fav-row">
+        <span class="sel-ck"></span>
         <span class="drag" aria-label="${t("fav.drag")}">${ICON.drag}</span>
         <button class="main" data-go="${k}"><div class="ref">${esc(itemRef(k))} <span class="hint">${esc(itemOtherRef(k))}</span></div>
           <div class="sub" data-text="${k}"></div></button>
         <button class="del" data-rm="${k}" aria-label="${t("fav.remove")}">${ICON.x}</button></div></li>`).join("");
     fillItemTexts(ul);
   };
+  const setSelecting = (on, first = null) => {
+    selecting = on;
+    picked.clear();
+    if (first) picked.add(first);
+    draw();
+  };
+  const toggle = (k) => {
+    picked.has(k) ? picked.delete(k) : picked.add(k);
+    ul.querySelector(`li[data-id="${CSS.escape(k)}"]`)?.classList.toggle("on", picked.has(k));
+    drawTop();
+  };
+  $("#fav-sel").onclick = () => setSelecting(!selecting);
+
   sortable(ul, (ids) => {
     if (ids.every((k) => f.items.includes(k))) f.items = ids;
     saveFolders();
   });
+  // A long press on a passage starts 选择 with it ticked.
+  let press = null, pressed = false;
+  // The click that ends a long press may never come (its row was redrawn), so a
+  // new touch anywhere forgets it.
+  body.addEventListener("pointerdown", () => (pressed = false), true);
+  ul.addEventListener("pointerdown", (e) => {
+    const li = e.target.closest("li[data-id]");
+    if (!li || selecting || e.target.closest(".drag, .del")) return;
+    press = { x: e.clientX, y: e.clientY, timer: setTimeout(() => { pressed = true; press = null; setSelecting(true, li.dataset.id); }, 500) };
+  });
+  const cancelPress = () => { if (press) clearTimeout(press.timer); press = null; };
+  ul.addEventListener("pointermove", (e) => press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8 && cancelPress());
+  ul.addEventListener("pointerup", cancelPress);
+  ul.addEventListener("pointercancel", cancelPress);
+  ul.addEventListener("contextmenu", (e) => e.preventDefault());
+
+  const done = (msg) => {
+    saveFolders();
+    toast(msg);
+    setSelecting(false);
+  };
   body.onclick = (e) => {
+    if (pressed) { pressed = false; return; } // the click that ends a long press
+    if (e.target.closest("[data-sel-all]")) {
+      if (picked.size === f.items.length) picked.clear();
+      else f.items.forEach((k) => picked.add(k));
+      return draw();
+    }
+    const act = e.target.closest("[data-sel-act]")?.dataset.selAct;
+    if (act && picked.size) {
+      const keys = f.items.filter((k) => picked.has(k)); // in the folder's order
+      if (act === "move" || act === "copy") {
+        return openFolderTarget(f, act, (to) => {
+          to.items.unshift(...keys.filter((k) => !to.items.includes(k)));
+          if (act === "move") f.items = f.items.filter((k) => !picked.has(k));
+          done(t(act === "move" ? "fav.moved" : "fav.copied", { n: keys.length, name: folderName(to) }));
+        });
+      }
+      if (act === "merge") {
+        const m = mergeable();
+        if (!m) return;
+        const at = f.items.indexOf(keys[0]);
+        const rest = f.items.filter((k) => !picked.has(k) && k !== m);
+        rest.splice(Math.min(at, rest.length), 0, m);
+        f.items = rest;
+        return done(t("fav.merged", { ref: itemRef(m) }));
+      }
+      if (act === "delete") {
+        if (!confirm(t("fav.delSelConfirm", { n: keys.length }))) return;
+        f.items = f.items.filter((k) => !picked.has(k));
+        return done(t("fav.deleted", { n: keys.length }));
+      }
+      return;
+    }
+    if (selecting) {
+      const li = e.target.closest("li[data-id]");
+      if (li) toggle(li.dataset.id);
+      return;
+    }
     const rm = e.target.closest("[data-rm]");
     if (rm) {
       f.items = f.items.filter((k) => k !== rm.dataset.rm);
@@ -2770,6 +2878,33 @@ function openFolder(id) {
   };
   pageRedraw = draw;
   draw();
+}
+
+/** Choose the folder to move or copy passages to (or make a new one there). */
+function openFolderTarget(from, mode, onPick) {
+  const body = openSheet(t(mode === "move" ? "fav.moveTitle" : "fav.copyTitle"), `<ul class="fav-pick">${state.folders.filter((f) => f !== from).map((f) => `<li><button data-f="${f.id}">
+      ${f.id === "inbox" ? ICON.inbox : ICON.folder}<span class="nm">${esc(folderName(f))}</span><span class="ct">${f.items.length}</span>${ICON.chevron}</button></li>`).join("")}</ul>
+    <div id="fav-new"><button class="fav-new-btn" data-new>${ICON.plus}<span>${t("fav.newFolder")}</span></button></div>`);
+  body.onclick = (e) => {
+    const fb = e.target.closest("[data-f]");
+    if (fb) {
+      closeSheet();
+      return onPick(folderById(fb.dataset.f));
+    }
+    if (e.target.closest("[data-new]")) {
+      $("#fav-new", body).innerHTML = folderForm();
+      $("#fav-new input", body).focus();
+    }
+  };
+  body.onsubmit = (e) => {
+    e.preventDefault();
+    const name = $("#fav-new input", body).value.trim();
+    if (!name) return;
+    const f = { id: newFolderId(), name, items: [] };
+    state.folders.push(f);
+    closeSheet();
+    onPick(f);
+  };
 }
 
 async function fillItemTexts(list) {
