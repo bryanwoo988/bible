@@ -1189,8 +1189,31 @@ body:has(#me-q:focus) .lib-dock { display: none; }
 /* Small phones (iPhone SE): the two rows of the action bar still fit */
 @media (max-width: 360px) {
   .ab-row { gap: 8px; }
-  .colors { gap: 5px; }
-  .colors button { width: 26px; height: 26px; }
   .actionbar .seg.small button { padding: 6px 7px; }
   .ab-actions button { font-size: 11px; }
 }
+.ab-actions button[hidden] { display: none; }
+/* The colour dots shrink to fit next to a wide 荧光笔/Highlight switch */
+.ab-row > .seg { flex: none; }
+.colors { min-width: 0; flex: 0 1 auto; gap: clamp(4px, 2.2vw, 10px); }
+.colors button { flex: 0 1 30px; width: auto; height: auto; aspect-ratio: 1; min-width: 20px; }
+
+/* ---------- Settings: the toolbar for selected verses ---------- */
+.tb-group { padding-top: 12px; }
+.tb-prev { display: flex; padding: 8px 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); pointer-events: none; }
+.tb-prev .done { flex: 0 0 auto; padding: 0 6px; }
+.tb-hint { margin: 10px 2px 4px; }
+.tb-list { list-style: none; margin: 0; padding: 0; }
+.tb-list li { display: flex; align-items: center; gap: 10px; min-height: 50px; background: var(--surface); }
+.tb-list li + li { border-top: 1px solid var(--line); }
+.tb-list li.dragging { position: relative; z-index: 2; box-shadow: var(--shadow); border-radius: 10px; }
+.tb-ic { display: grid; place-items: center; color: var(--text-2); }
+.tb-ic svg { width: 22px; height: 22px; }
+.tb-name { flex: 1; font-size: 15.5px; }
+.tb-list li.off .tb-ic, .tb-list li.off .tb-name { opacity: .45; }
+.tb-foot { padding: 10px 0 12px; border-top: 1px solid var(--line); }
+.tb-sw { flex: none; padding: 6px 0; }
+.tb-sw b { display: block; width: 46px; height: 28px; border-radius: 14px; background: var(--line); position: relative; transition: background .2s; }
+.tb-sw b::after { content: ""; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); transition: transform .2s; }
+.tb-sw[aria-checked="true"] b { background: var(--accent); }
+.tb-sw[aria-checked="true"] b::after { transform: translateX(18px); }

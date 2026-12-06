@@ -57,6 +57,7 @@ python3 -m http.server 8765
 `node test/sync.js` checks Google sign-in and sync between a phone and an iPad (Firebase replaced by `test/fake-firebase.js`): data going up on first sign-in, another device's edits reaching an open page, deletes, changes made on both at once, and signing out.
 `node test/perf.js` measures how long the app takes to open on a slow phone over a mobile connection (first visit and later visits, signed out and signed in).
 `node test/share.js [shots-dir]` checks verse pictures (look, size, language, font, the quote mark and footer switches, remembered choices, sharing a PNG; from the reader and the prayer page) and the search on 我的 (notes, marks, prayer notes, folders; tapping a result).
+`node test/toolbar.js [shots-dir]` checks Settings → the toolbar for selected verses: dragging a button to a new place, turning one off, the preview, the reader's bar after reopening, and reset; and that the colour dots fit on small phones in English.
 `node test/folder-select.js` checks 选择 in a folder: select all, move, copy, merge into one passage and delete.
 
 After editing `js/strings/zhs.js` or `js/intro.js`, regenerate the 繁體 files (needs `pip install opencc-python-reimplemented`):

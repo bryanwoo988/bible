@@ -3,6 +3,23 @@
 // once, and Settings → "What's new" lists them all (whatsnew.js).
 export const RELEASES = [
   {
+    v: "1.18.0", date: "2026-12-06",
+    notes: {
+      zh: [
+        "新功能：选取经文时下面那排按钮可以自己安排。到「设定 → 选取经文时的工具栏」，按住 ≡ 拖动换顺序，不用的按钮（例如朗读）可以关掉，上面会即时显示样子；「恢复默认」可以改回来",
+        "修正：英文界面或小手机上，颜色圆点不会再超出画面",
+      ],
+      zht: [
+        "新功能：選取經文時下面那排按鈕可以自己安排。到「設定 → 選取經文時的工具列」，按住 ≡ 拖動換順序，不用的按鈕（例如朗讀）可以關掉，上面會即時顯示樣子；「恢復預設」可以改回來",
+        "修正：英文介面或小手機上，顏色圓點不會再超出畫面",
+      ],
+      en: [
+        "New: arrange the buttons shown when you select verses. In Settings → Toolbar for selected verses, hold ≡ and drag to change the order, and turn off buttons you don't use (Listen, for example); a preview shows how it will look, and “Reset to default” puts it back",
+        "Fixed: in English or on small phones, the colour dots no longer run off the screen",
+      ],
+    },
+  },
+  {
     v: "1.17.0", date: "2026-12-06",
     notes: {
       zh: [
