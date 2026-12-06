@@ -2270,8 +2270,10 @@ function openPrayTopic(id) {
     const fb = $("#pr-filter", body);
     fb.hidden = cur.vs.length < 3;
     fb.innerHTML = `<div class="pr-chips">${PRAY_SHOWS.map((f) => `<button class="chip${prayView.show === f ? " on" : ""}" data-show="${f}">${t("pray.f." + f)}<span class="n">${cur.vs.filter(test[f]).length}</span></button>`).join("")}</div>
-      <label class="pr-sort${prayView.sort !== "order" ? " on" : ""}">${ICON.sort}<select id="pr-sort" aria-label="${t("pray.sortBy")}">
-        ${PRAY_SORTS.map((o) => `<option value="${o}"${prayView.sort === o ? " selected" : ""}>${t("pray.s." + o)}</option>`).join("")}</select>${ICON.chevronDown}</label>`;
+      <div class="pr-sortrow"><span class="pr-count">${t("pray.f.count", { n: prayOrder(id).length })}</span>
+      <label class="pr-sort${prayView.sort !== "order" ? " on" : ""}">${ICON.sort}<span>${t("pray.s." + prayView.sort)}</span>${ICON.chevronDown}
+        <select id="pr-sort" aria-label="${t("pray.sortBy")}">
+        ${PRAY_SORTS.map((o) => `<option value="${o}"${prayView.sort === o ? " selected" : ""}>${t("pray.s." + o)}</option>`).join("")}</select></label></div>`;
     $("#pr-sort", fb).onchange = (e) => {
       prayView.sort = e.target.value;
       fill();

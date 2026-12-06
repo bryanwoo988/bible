@@ -283,4 +283,5 @@ export default {
   "pray.s.noteOld": "小记：旧到新",
   "pray.s.addNew": "加入：新到旧",
   "pray.s.addOld": "加入：旧到新",
+  "pray.f.count": "{n} 段经文",
 };
