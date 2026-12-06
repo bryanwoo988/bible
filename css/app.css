@@ -449,7 +449,7 @@ textarea.note-input:focus { border-color: var(--accent); }
 
 /* Toast */
 .toast {
-  position: fixed; z-index: 60; left: 50%; bottom: calc(90px + var(--safe-b)); transform: translateX(-50%);
+  position: fixed; z-index: 60; pointer-events: none; left: 50%; bottom: calc(90px + var(--safe-b)); transform: translateX(-50%);
   background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-size: 14px;
   box-shadow: var(--shadow); max-width: calc(100% - 32px); text-align: center; animation: fade 0.2s;
 }
@@ -846,3 +846,43 @@ body.text-en .pr-focus .pr-e { margin-top: 0; font-size: calc(var(--fs) + 2px); 
 .ver-links a { color: var(--accent); }
 /* The shared "new version" bar (whatsnew.js) sits above the bottom bar. */
 .wn-bar { bottom: calc(var(--nav-h) + var(--safe-b) + 10px) !important; }
+
+/* ---------- 收藏 (folders of saved passages) ---------- */
+.pr-v { cursor: pointer; }
+.pr-foot { display: flex; justify-content: flex-end; margin: 2px -6px -8px 0; }
+.pr-save { width: 38px; height: 34px; display: grid; place-items: center; color: var(--muted); border-radius: 10px; }
+.pr-save svg { width: 20px; height: 20px; }
+.pr-save.on { color: var(--accent); }
+.pr-save.on svg { fill: currentColor; }
+
+.fav-pick { list-style: none; margin: 6px 0 4px; padding: 0; }
+.fav-pick button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 4px; border-bottom: 1px solid var(--line); text-align: left; font-size: 16px; }
+.fav-pick svg { width: 20px; height: 20px; color: var(--accent); flex: none; }
+.fav-pick .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fav-pick .ct { color: var(--muted); font-size: 14px; }
+.fav-pick .ck { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); flex: none; display: grid; place-items: center; }
+.fav-pick .on .ck { background: var(--accent); border-color: var(--accent); }
+.fav-pick .on .ck::after { content: ""; width: 6px; height: 11px; border: solid #fff; border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
+.fav-pick .some .ck::after { content: ""; width: 10px; height: 2px; background: var(--accent); }
+.fav-new-btn { display: flex; align-items: center; gap: 10px; padding: 12px 4px; color: var(--accent); font-size: 16px; font-weight: 600; }
+.fav-new-btn svg { width: 20px; height: 20px; }
+.fav-form { display: flex; gap: 8px; align-items: center; margin: 10px 0; }
+.fav-form input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+.fav-form .btn { flex: none; }
+.fav-add { margin: 0 0 8px; }
+.fav-del { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
+
+.fav-row { align-items: center !important; }
+.fav-row .main { text-align: left; }
+.fav-row .hint { color: var(--muted); font-weight: 400; font-size: 13px; }
+.fav-ic, .drag, .fav-go { flex: none; display: grid; place-items: center; color: var(--muted); }
+.fav-ic svg { width: 20px; height: 20px; color: var(--accent); }
+.fav-ic { width: 32px; }
+.drag { width: 32px; height: 40px; touch-action: none; cursor: grab; }
+.drag svg, .fav-go svg { width: 18px; height: 18px; }
+.fav-go { margin-left: -6px; }
+.fav-sort li { background: var(--bg); position: relative; }
+.fav-sort li.dragging { z-index: 5; box-shadow: 0 6px 18px rgba(0,0,0,.15); border-radius: 10px; }
+.fav-sort li.empty-state { border: 0; }
+.page-more { width: 40px; height: 36px; display: grid; place-items: center; color: var(--accent); }
+.page-more svg { width: 22px; height: 22px; }

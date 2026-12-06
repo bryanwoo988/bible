@@ -3,6 +3,29 @@
 // once, and Settings → "What's new" lists them all (whatsnew.js).
 export const RELEASES = [
   {
+    v: "1.10.0", date: "2026-12-06",
+    notes: {
+      zh: [
+        "「书签」升级成「收藏」，可以分文件夹：自己建立文件夹、改名、删除，文件夹和里面的经文都能按住 ≡ 拖动排列",
+        "「祷告」的每张经文卡片右下角多了书签图标，点一下就能选要收藏到哪个文件夹（可以放好几个）；读经页选好经文后按「收藏」也一样",
+        "在文件夹里可以直接输入经文加进去，例如「约3:16」或「腓4:6-7」，也可以把经文移出",
+        "以前的书签都在「未分类」里，一个都不会少",
+      ],
+      zht: [
+        "「書籤」升級成「收藏」，可以分資料夾：自己建立資料夾、改名、刪除，資料夾和裡面的經文都能按住 ≡ 拖動排列",
+        "「禱告」的每張經文卡片右下角多了書籤圖示，點一下就能選要收藏到哪個資料夾（可以放好幾個）；讀經頁選好經文後按「收藏」也一樣",
+        "在資料夾裡可以直接輸入經文加進去，例如「約3:16」或「腓4:6-7」，也可以把經文移出",
+        "以前的書籤都在「未分類」裡，一個都不會少",
+      ],
+      en: [
+        "Bookmarks are now Saved, with folders: create, rename and delete your own folders, and hold ≡ to drag folders and verses into the order you want",
+        "Every passage card in Pray has a bookmark icon at the bottom right: tap it to choose which folders to save it in (as many as you like). Selecting verses in the Bible and tapping “Save” works the same way",
+        "Inside a folder, type a reference such as “John 3:16” or “Phil 4:6-7” to add it, or remove verses you no longer need",
+        "Your earlier bookmarks are all in Unsorted",
+      ],
+    },
+  },
+  {
     v: "1.9.1", date: "2026-12-06",
     notes: {
       zh: [

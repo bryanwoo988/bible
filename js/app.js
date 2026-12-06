@@ -1,6 +1,6 @@
 import { BOOKS, parseRef, toTrad } from "./books.js";
 import { t, applyI18n, setUiLang, uiLang, isEn, intros, UI_LANGS, LOCALE } from "./i18n.js";
-import { state, persist, vkey, parseKey, recordHistory, exportBackup, importBackup, COLORS } from "./store.js";
+import { state, persist, vkey, parseKey, recordHistory, exportBackup, importBackup, COLORS, itemKey, parseItem, isSaved, newFolderId } from "./store.js";
 import {
   BUILTIN, allVersions, hasVersion, versionMeta, getChapter, loadImported,
   prefetchVersion, importVersion, removeVersion, guessMeta,
@@ -20,6 +20,11 @@ const ICON = {
   x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
   search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>',
+  folder: '<svg viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></svg>',
+  inbox: '<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>',
+  drag: '<svg viewBox="0 0 24 24"><path d="M5 8h14M5 12h14M5 16h14"/></svg>',
+  more: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>',
+  chevron: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
 };
 
 const trad = () => uiLang() === "zht" || (uiLang() === "zhs" && state.settings.zh === "cuvt");
@@ -145,7 +150,7 @@ function verseHTML(b, c, v, zh, en) {
   // The note badge sits on both lines; CSS shows it on the visible one.
   const badge = note ? `<span class="badges"><button class="badge" data-note="${v}" aria-label="${t("act.note")}">${ICON.note}</button></span>` : "";
   return `<div class="v" data-v="${v}" ${attrs}>
-    ${state.bookmarks[k] ? `<span class="bm-ribbon" aria-label="${t("act.bookmark")}"></span>` : ""}
+    ${savedVerses().has(k) ? `<span class="bm-ribbon" aria-label="${t("act.bookmark")}"></span>` : ""}
     <span class="vn">${v}</span>
     <p class="zh">${zhHtml}${badge}</p>
     ${enHtml ? `<p class="en">${enHtml}${badge}</p>` : ""}
@@ -608,7 +613,7 @@ function updateActionbar() {
   document.body.classList.toggle("selecting", on);
   if (!on) return;
   const keys = selectedKeys();
-  const allBookmarked = keys.every((k) => state.bookmarks[k]);
+  const allBookmarked = keys.every((k) => savedVerses().has(k));
   const bm = $('[data-act="bookmark"]', actionbar);
   bm.classList.toggle("on", allBookmarked);
   bm.querySelector("[data-bm-label]").textContent = t(allBookmarked ? "act.unbookmark" : "act.bookmark");
@@ -691,12 +696,9 @@ actionbar.addEventListener("click", async (e) => {
       else openNote(verses[0]);
       break;
     case "bookmark": {
-      const add = !keys.every((k) => state.bookmarks[k]);
-      for (const k of keys) add ? (state.bookmarks[k] = Date.now()) : delete state.bookmarks[k];
-      persist("bookmarks");
-      verses.forEach(rerenderVerse);
-      toast(t(add ? "toast.bookmarked" : "toast.unbookmarked"));
+      const { b, c } = activeTab();
       clearSelection();
+      openSavePicker(runsOf(b, c, verses), () => verses.forEach(rerenderVerse));
       break;
     }
     case "read":
@@ -1784,6 +1786,7 @@ function reopenAfterUpdate() {
   const topic = typeof id === "string" && prayTopic(id);
   if (name === "pray") openPrayPage();
   else if (name === "me") openMePage();
+  else if (name === "folder" && typeof id === "string" && folderById(id)) openFolder(id);
   else if (name === "settings") openSettings();
   else if (name === "topic" && topic) openPrayTopic(id);
   else if (name === "focus" && topic && Number.isInteger(k) && topic.vs[k]) openPrayFocus(id, k);
@@ -1979,10 +1982,20 @@ function openPrayTopic(id) {
     const gen = pageGen;
     const rows = await Promise.all(p.vs.map((r) => passageData(r).then((d) => d.html, loadErrorHTML)));
     if (gen !== pageGen) return;
-    list.innerHTML = p.vs.map((r, k) => `<button class="pr-v" data-k="${k}"><div class="pr-ref">${prRefs(r)}</div>${rows[k]}</button>`).join("");
+    list.innerHTML = p.vs.map((r, k) => `<div class="pr-v" role="button" tabindex="0" data-k="${k}"><div class="pr-ref">${prRefs(r)}</div>${rows[k]}
+      <div class="pr-foot"><button class="pr-save${isSaved(itemKey(r.b, r.c, r.v, r.to)) ? " on" : ""}" data-save="${k}" aria-label="${t("act.bookmark")}">${PRAY_ICON.bookmark}</button></div></div>`).join("");
   };
   pageRedraw = fill;
   body.onclick = (e) => {
+    const sv = e.target.closest("[data-save]");
+    if (sv) {
+      const r = p.vs[Number(sv.dataset.save)];
+      const k = itemKey(r.b, r.c, r.v, r.to);
+      return openSavePicker([k], () => {
+        sv.classList.toggle("on", isSaved(k));
+        if (rendered) render({ scrollTo: topVisibleVerse() || activeTab().v });
+      });
+    }
     const el = e.target.closest("[data-k]");
     if (el) openPrayFocus(id, Number(el.dataset.k));
   };
@@ -1994,7 +2007,7 @@ function openPrayFocus(id, k, { autoplay = false } = {}) {
   const p = prayTopic(id);
   const r = p.vs[k];
   const n = p.vs.length;
-  const keys = Array.from({ length: r.to - r.v + 1 }, (_, i) => vkey(r.b, r.c, r.v + i));
+  const item = itemKey(r.b, r.c, r.v, r.to);
   const body = openPage("pray", `${k + 1} / ${n}`, `<div class="pr-focus">
       ${n > 1 ? `<div class="pr-prog">${p.vs.map((_, j) => `<i class="${j === k ? "on" : ""}"></i>`).join("")}</div>` : ""}
       <div class="pr-ref">${prRefs(r)}</div><div id="pr-text"></div></div>
@@ -2009,7 +2022,7 @@ function openPrayFocus(id, k, { autoplay = false } = {}) {
   const bm = $('[data-act="bm"]', body);
   const play = $('[data-act="play"]', body);
   const drawBm = () => {
-    const on = keys.every((key) => state.bookmarks[key]);
+    const on = isSaved(item);
     bm.classList.toggle("on", on);
     bm.innerHTML = `${PRAY_ICON.bookmark}<span>${t(on ? "act.unbookmark" : "act.bookmark")}</span>`;
   };
@@ -2037,11 +2050,10 @@ function openPrayFocus(id, k, { autoplay = false } = {}) {
   body.onclick = (e) => {
     const act = e.target.closest("[data-act]")?.dataset.act;
     if (act === "bm") {
-      const add = !keys.every((key) => state.bookmarks[key]);
-      for (const key of keys) add ? (state.bookmarks[key] = Date.now()) : delete state.bookmarks[key];
-      persist("bookmarks");
-      drawBm();
-      if (rendered) render({ scrollTo: topVisibleVerse() || activeTab().v });
+      openSavePicker([item], () => {
+        drawBm();
+        if (rendered) render({ scrollTo: topVisibleVerse() || activeTab().v });
+      });
     } else if (act === "play") {
       prayTts.playing ? prayStop() : start();
       drawPlay();
@@ -2087,7 +2099,6 @@ function listClicks(body, redraw) {
     if (del) {
       e.stopPropagation();
       const [kind, k] = del.dataset.del.split("|");
-      if (kind === "bm") delete state.bookmarks[k];
       if (kind === "note" && confirm(t("confirm.deleteNote"))) delete state.notes[k];
       if (kind === "rnote" && confirm(t("confirm.deleteNote"))) deleteRangeNote(k);
       if (kind === "mark") delete state.marks[k];
@@ -2098,7 +2109,7 @@ function listClicks(body, redraw) {
           if (!state.rnotes[k]) delete state.ranges[p.id];
         }
       }
-      persist("bookmarks", "notes", "marks", "ranges", "rnotes");
+      persist("notes", "marks", "ranges", "rnotes");
       redraw();
       if (rendered) render({ scrollTo: topVisibleVerse() || activeTab().v });
       return;
@@ -2127,7 +2138,7 @@ function openMePage() {
       const el = e.target.closest("[data-tab]");
       if (el) pick(el.dataset.tab);
     };
-    ({ notes: drawNotes, marks: drawMarks, bookmarks: drawBookmarks, history: drawHistory })[cur]($("#lib-list", body));
+    ({ notes: drawNotes, marks: drawMarks, bookmarks: drawFolders, history: drawHistory })[cur]($("#lib-list", body));
   };
   const pick = (id) => {
     state.settings.libTab = id;
@@ -2183,16 +2194,269 @@ function emptyState(text) {
   return `<div class="empty-state">${text}</div>`;
 }
 
-function drawBookmarks(list) {
-  const keys = sortedKeys(state.bookmarks, (ts) => ts);
-  if (!keys.length) return (list.innerHTML = emptyState(t("empty.bookmarks")));
-  list.innerHTML = `<ul class="list">${keys.map((k) => {
-    const { b, c, v } = parseKey(k);
-    return `<li><div class="row"><button class="main" data-open="${k}" style="text-align:left">
-        <div class="ref">${esc(refText(b, c, v))}</div><div class="sub" data-snippet="${k}"></div></button>
-        <button class="del" data-del="bm|${k}" aria-label="${t("delete")}">${ICON.trash}</button></div></li>`;
-  }).join("")}</ul>`;
-  fillSnippets(list);
+/* ---------- 收藏: folders of saved passages ---------- */
+
+const folderById = (id) => state.folders.find((f) => f.id === id);
+const folderName = (f) => (f.id === "inbox" ? t("fav.inbox") : f.name);
+const itemRef = (k) => {
+  const { b, c, v, to } = parseItem(k);
+  return `${bookName(b)} ${c}:${v}${to > v ? "–" + to : ""}`;
+};
+const itemOtherRef = (k) => {
+  const { b, c, v, to } = parseItem(k);
+  return `${otherBookName(b)} ${c}:${v}${to > v ? "–" + to : ""}`;
+};
+
+let savedSet = null; // every verse inside a saved passage, for the reader's ribbons
+function savedVerses() {
+  if (!savedSet) {
+    savedSet = new Set();
+    for (const f of state.folders) {
+      for (const k of f.items) {
+        const { b, c, v, to } = parseItem(k);
+        for (let i = v; i <= to; i++) savedSet.add(vkey(b, c, i));
+      }
+    }
+  }
+  return savedSet;
+}
+function saveFolders() {
+  savedSet = null;
+  persist("folders");
+}
+
+/** Selected verses as passages: 3, 4, 5 and 8 → "b.c.3-5" and "b.c.8". */
+function runsOf(b, c, verses) {
+  const runs = [];
+  for (const v of [...verses].sort((a, z) => a - z)) {
+    const last = runs[runs.length - 1];
+    if (last && v === last.to + 1) last.to = v;
+    else runs.push({ v, to: v });
+  }
+  return runs.map((r) => itemKey(b, c, r.v, r.to));
+}
+
+/** "约3:16", "腓4:6-7", "John 3:16–18" → an item key, or null. */
+async function parseItemRef(q) {
+  const m = q.trim().match(/^(.*\d+\s*[:：.]\s*\d+)\s*[-–—~～至到]\s*(\d+)\s*[节節]?$/);
+  const r = parseRef(m ? m[1] : q.trim());
+  if (!r || !r.verse) return null;
+  const ch = await getChapter(state.settings.zh, r.book, r.chapter).catch(() => null);
+  const n = ch?.length || 200;
+  if (r.verse > n) return null;
+  const to = Math.min(n, m ? Number(m[2]) : r.verse);
+  return to < r.verse ? null : itemKey(r.book, r.chapter, r.verse, to);
+}
+
+/** The bottom sheet for saving passages: tick the folders they go in, or make a new one. */
+function openSavePicker(items, onDone) {
+  const body = openSheet(t("fav.title"), `<div class="note-ref">${esc(items.map(itemRef).join("、"))}</div>
+    <ul class="fav-pick" id="fav-pick"></ul>
+    <div id="fav-new"></div>
+    <div class="note-actions"><button class="btn primary" id="fav-done">${t("act.done")}</button></div>`, { onClose: onDone });
+  const draw = () => {
+    $("#fav-pick", body).innerHTML = state.folders.map((f) => {
+      const n = items.filter((k) => f.items.includes(k)).length;
+      return `<li><button data-f="${f.id}" class="${n === items.length ? "on" : n ? "some" : ""}">
+        ${f.id === "inbox" ? ICON.inbox : ICON.folder}<span class="nm">${esc(folderName(f))}</span>
+        <span class="ct">${f.items.length}</span><span class="ck"></span></button></li>`;
+    }).join("");
+  };
+  const newBtn = () => ($("#fav-new", body).innerHTML = `<button class="fav-new-btn" data-new>${ICON.plus}<span>${t("fav.newFolder")}</span></button>`);
+  body.onclick = (e) => {
+    const fb = e.target.closest("[data-f]");
+    if (fb) {
+      const f = folderById(fb.dataset.f);
+      if (items.every((k) => f.items.includes(k))) f.items = f.items.filter((k) => !items.includes(k));
+      else f.items.unshift(...items.filter((k) => !f.items.includes(k)));
+      saveFolders();
+      return draw();
+    }
+    if (e.target.closest("[data-new]")) {
+      $("#fav-new", body).innerHTML = folderForm();
+      return $("#fav-new input", body).focus();
+    }
+    if (e.target.closest("#fav-done")) closeSheet();
+  };
+  body.onsubmit = (e) => {
+    e.preventDefault();
+    const name = $("#fav-new input", body).value.trim();
+    if (!name) return;
+    state.folders.push({ id: newFolderId(), name, items: [...items] });
+    saveFolders();
+    newBtn();
+    draw();
+  };
+  newBtn();
+  draw();
+}
+
+const folderForm = (value = "") => `<form class="fav-form"><input maxlength="60" placeholder="${t("fav.namePh")}" value="${esc(value)}" enterkeyhint="done">
+  <button class="btn primary">${t(value ? "save" : "fav.create")}</button></form>`;
+
+/** Rename or delete a folder. */
+function openFolderEdit(f, after) {
+  const body = openSheet(t("fav.edit"), `${folderForm(f.name)}
+    <div class="fav-del">
+      <button class="btn" data-del-folder="move">${t("fav.delMove")}</button>
+      <button class="btn danger" data-del-folder="all">${t("fav.delAll")}</button>
+    </div>`);
+  body.onsubmit = (e) => {
+    e.preventDefault();
+    const name = $("input", body).value.trim();
+    if (!name) return;
+    f.name = name;
+    saveFolders();
+    closeSheet();
+    after("renamed");
+  };
+  body.onclick = (e) => {
+    const d = e.target.closest("[data-del-folder]")?.dataset.delFolder;
+    if (!d) return;
+    if (d === "all" && f.items.length && !confirm(t("fav.delAllConfirm", { n: f.items.length }))) return;
+    if (d === "move") {
+      const inbox = state.folders[0];
+      inbox.items.unshift(...f.items.filter((k) => !inbox.items.includes(k)));
+    }
+    state.folders = state.folders.filter((x) => x !== f);
+    saveFolders();
+    closeSheet();
+    after("deleted");
+  };
+}
+
+/** Drag rows by their handle to reorder them; onEnd gets the new order of data-id. */
+function sortable(list, onEnd) {
+  list.addEventListener("pointerdown", (e) => {
+    const handle = e.target.closest(".drag");
+    if (!handle || !list.contains(handle)) return;
+    e.preventDefault();
+    const li = handle.closest("li");
+    const start = e.clientY;
+    const top0 = li.offsetTop;
+    li.classList.add("dragging");
+    handle.setPointerCapture(e.pointerId);
+    const move = (ev) => {
+      const y = ev.clientY;
+      // Move the neighbours, not the row being dragged: moving it would drop the pointer.
+      let prev;
+      while ((prev = li.previousElementSibling) && y < prev.getBoundingClientRect().top + prev.offsetHeight / 2) list.insertBefore(prev, li.nextSibling);
+      let next;
+      while ((next = li.nextElementSibling) && y > next.getBoundingClientRect().top + next.offsetHeight / 2) list.insertBefore(next, li);
+      li.style.transform = `translateY(${y - start - (li.offsetTop - top0)}px)`;
+    };
+    const up = () => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", up);
+      handle.removeEventListener("pointercancel", up);
+      li.classList.remove("dragging");
+      li.style.transform = "";
+      onEnd([...list.children].map((x) => x.dataset.id));
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", up);
+    handle.addEventListener("pointercancel", up);
+  });
+}
+
+/** 我的 → 收藏: the folders. */
+function drawFolders(list) {
+  const row = (f) => `<li data-id="${f.id}"><div class="row fav-row">
+      ${f.id === "inbox" ? `<span class="fav-ic">${ICON.inbox}</span>` : `<span class="drag" aria-label="${t("fav.drag")}">${ICON.drag}</span>`}
+      <button class="main" data-folder="${f.id}"><div class="ref">${esc(folderName(f))}</div>
+        <div class="sub">${t("fav.count", { n: f.items.length })}</div></button>
+      ${f.id === "inbox" ? "" : `<button class="del" data-fedit="${f.id}" aria-label="${t("fav.edit")}">${ICON.more}</button>`}
+      <span class="fav-go">${ICON.chevron}</span></div></li>`;
+  list.innerHTML = `<ul class="list">${row(state.folders[0])}</ul>
+    <ul class="list fav-sort" id="fav-sort">${state.folders.slice(1).map(row).join("")}</ul>
+    <div id="fav-new"><button class="fav-new-btn" data-new>${ICON.plus}<span>${t("fav.newFolder")}</span></button></div>
+    ${state.folders.every((f) => !f.items.length) ? `<div class="empty-state">${t("empty.bookmarks")}</div>` : ""}`;
+  sortable($("#fav-sort", list), (ids) => {
+    state.folders = [state.folders[0], ...ids.map(folderById)];
+    saveFolders();
+  });
+  list.onclick = (e) => {
+    const ed = e.target.closest("[data-fedit]");
+    if (ed) return openFolderEdit(folderById(ed.dataset.fedit), () => drawFolders(list));
+    const fo = e.target.closest("[data-folder]");
+    if (fo) return openFolder(fo.dataset.folder);
+    if (e.target.closest("[data-new]")) {
+      $("#fav-new", list).innerHTML = folderForm();
+      $("#fav-new input", list).focus();
+    }
+  };
+  list.onsubmit = (e) => {
+    e.preventDefault();
+    const name = $("#fav-new input", list).value.trim();
+    if (!name) return;
+    state.folders.push({ id: newFolderId(), name, items: [] });
+    saveFolders();
+    drawFolders(list);
+  };
+}
+
+/** One folder: its passages in the user's order, to open, reorder, remove or add to. */
+function openFolder(id) {
+  const f = folderById(id);
+  if (!f) return openMePage();
+  const body = openPage("me", folderName(f), `<form class="fav-form fav-add"><input id="fav-ref" placeholder="${t("fav.addPh")}" enterkeyhint="done" autocomplete="off">
+      <button class="btn primary">${t("fav.add")}</button></form>
+    <ul class="list fav-sort" id="fav-items"></ul>`,
+    { back: { label: t("tab.me"), onClick: openMePage }, actions: f.id === "inbox" ? "" : `<button class="page-more" id="fav-more" aria-label="${t("fav.edit")}">${ICON.more}</button>` });
+  here = ["folder", id];
+  $("#fav-more")?.addEventListener("click", () => openFolderEdit(f, (what) => (what === "deleted" ? openMePage() : openFolder(id))));
+  const ul = $("#fav-items", body);
+  const draw = () => {
+    if (!f.items.length) return (ul.innerHTML = `<li class="empty-state">${t("fav.empty")}</li>`);
+    ul.innerHTML = f.items.map((k) => `<li data-id="${k}"><div class="row fav-row">
+        <span class="drag" aria-label="${t("fav.drag")}">${ICON.drag}</span>
+        <button class="main" data-go="${k}"><div class="ref">${esc(itemRef(k))} <span class="hint">${esc(itemOtherRef(k))}</span></div>
+          <div class="sub" data-text="${k}"></div></button>
+        <button class="del" data-rm="${k}" aria-label="${t("fav.remove")}">${ICON.x}</button></div></li>`).join("");
+    fillItemTexts(ul);
+  };
+  sortable(ul, (ids) => {
+    if (ids.every((k) => f.items.includes(k))) f.items = ids;
+    saveFolders();
+  });
+  body.onclick = (e) => {
+    const rm = e.target.closest("[data-rm]");
+    if (rm) {
+      f.items = f.items.filter((k) => k !== rm.dataset.rm);
+      saveFolders();
+      return draw();
+    }
+    const g = e.target.closest("[data-go]");
+    if (g) {
+      const { b, c, v } = parseItem(g.dataset.go);
+      showReader();
+      go(b, c, v, { flash: true });
+    }
+  };
+  body.onsubmit = async (e) => {
+    e.preventDefault();
+    const input = $("#fav-ref", body);
+    const k = await parseItemRef(input.value);
+    if (!k) return toast(t("fav.badRef"));
+    if (f.items.includes(k)) return toast(t("fav.dup"));
+    f.items.unshift(k);
+    saveFolders();
+    input.value = "";
+    toast(t("fav.added", { ref: itemRef(k) }));
+    draw();
+  };
+  pageRedraw = draw;
+  draw();
+}
+
+async function fillItemTexts(list) {
+  const gen = pageGen;
+  const id = isEn() && englishVersion() ? englishVersion() : state.settings.zh;
+  for (const el of $$("[data-text]", list)) {
+    const text = await passageText(id, parseItem(el.dataset.text), id === state.settings.zh).catch(() => "");
+    if (gen !== pageGen) return;
+    el.textContent = text;
+  }
 }
 
 function drawNotes(list) {
