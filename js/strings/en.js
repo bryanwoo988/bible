@@ -272,4 +272,6 @@ export default {
   "fav.merged": "Merged into {ref}",
   "fav.delSelConfirm": "Remove {n} passages from this folder?",
   "fav.deleted": "Removed {n}",
+  "fav.removeConfirm": "Remove {ref} from this folder?",
+  "fav.removed": "Removed {ref}",
 };

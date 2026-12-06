@@ -272,4 +272,6 @@ export default {
   "fav.merged": "已合并成 {ref}",
   "fav.delSelConfirm": "从这个文件夹删除 {n} 段经文？",
   "fav.deleted": "已删除 {n} 段",
+  "fav.removeConfirm": "从这个文件夹删除 {ref}？",
+  "fav.removed": "已删除 {ref}",
 };

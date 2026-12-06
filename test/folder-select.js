@@ -23,7 +23,8 @@ const check = (ok, msg) => { console.log((ok ? "ok   " : "FAIL ") + msg); if (!o
       localStorage.clear();
       localStorage.setItem("bible.settings", JSON.stringify({ onboarded: true, ui: "zhs", zh: "cuv", en: "niv", listen: false, libTab: "bookmarks" }));
       localStorage.setItem("bible.seenVersion", "9.9.9");
-      localStorage.setItem("bible.history", JSON.stringify([{ b: 42, c: 3, v: 1, t: Date.now() }]));
+      localStorage.setItem("bible.tabs", JSON.stringify([{ b: 39, c: 6, v: 9 }]));
+      localStorage.setItem("bible.history", JSON.stringify([{ b: 39, c: 6, v: 9, t: Date.now() }]));
       localStorage.setItem("bible.folders", JSON.stringify([
         { id: "inbox", name: "", items: ["39.6.10", "39.6.11", "39.6.12", "39.6.13", "42.3.16"] },
         { id: "f1", name: "主祷文", items: ["39.6.9"] },
@@ -38,6 +39,7 @@ const check = (ok, msg) => { console.log((ok ? "ok   " : "FAIL ") + msg); if (!o
     await p.goto(`http://localhost:${PORT}/index.html`);
     await p.waitForTimeout(800);
     while (await p.$(".wn-ok")) { await p.click(".wn-ok"); await p.waitForTimeout(200); }
+    await p.waitForSelector('.v[data-v="10"] .bm-ribbon');
     await p.click('[data-nav="me"]');
     await p.click('[data-folder="inbox"]');
     await p.waitForSelector("#fav-items [data-text]");
@@ -100,6 +102,19 @@ const check = (ok, msg) => { console.log((ok ? "ok   " : "FAIL ") + msg); if (!o
     await p.click('[data-sel-act="delete"]');
     f = await folders();
     check(!f[0].items.length && f[1].items.length === 3, "deleted from this folder only");
+
+    // ✕ on one passage asks first, then the reader's ribbon goes too
+    await p.click("#page-back");
+    await p.click('[data-folder="f1"]');
+    let asked = "";
+    p.removeAllListeners("dialog");
+    p.on("dialog", (d) => { asked = d.message(); d.accept(); });
+    for (const k of ["39.6.10-13", "42.3.16", "39.6.9"]) await p.click(`[data-rm="${k}"]`);
+    check(asked === "从这个文件夹删除 马太福音 6:9？", "✕ asks first: " + asked);
+    check(!(await folders())[1].items.length, "removed");
+    await p.click('[data-nav="bible"]');
+    await p.waitForTimeout(300);
+    check(await p.$('.v[data-v="10"]') && !(await p.$('.v[data-v="10"] .bm-ribbon')) && !(await p.$('.v[data-v="9"] .bm-ribbon')), "the reader no longer shows the ribbon");
     check(!errors.length, "no JS errors " + JSON.stringify(errors));
   } finally {
     await b.close();

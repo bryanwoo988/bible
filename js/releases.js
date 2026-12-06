@@ -3,6 +3,23 @@
 // once, and Settings → "What's new" lists them all (whatsnew.js).
 export const RELEASES = [
   {
+    v: "1.12.1", date: "2026-12-06",
+    notes: {
+      zh: [
+        "在收藏文件夹按 ✕ 删除经文前会先问一次，删除后也会提示",
+        "从收藏删掉经文后，回到读经页，那节经文的书签符号会跟着消失",
+      ],
+      zht: [
+        "在收藏資料夾按 ✕ 刪除經文前會先問一次，刪除後也會提示",
+        "從收藏刪掉經文後，回到讀經頁，那節經文的書籤符號會跟著消失",
+      ],
+      en: [
+        "Tapping ✕ on a saved passage now asks first, and tells you when it's removed",
+        "After removing a passage from your saved folders, its bookmark ribbon disappears from the Bible page too",
+      ],
+    },
+  },
+  {
     v: "1.12.0", date: "2026-12-06",
     notes: {
       zh: [
