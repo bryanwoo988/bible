@@ -1,6 +1,6 @@
 import { BOOKS, parseRef, toTrad } from "./books.js";
 import { t, applyI18n, setUiLang, uiLang, isEn, intros, UI_LANGS, LOCALE } from "./i18n.js";
-import { state, persist, vkey, parseKey, recordHistory, recordPrayer, exportBackup, importBackup, COLORS, itemKey, parseItem, isSaved, newFolderId } from "./store.js";
+import { state, persist, vkey, parseKey, recordHistory, recordPrayer, exportBackup, importBackup, COLORS, itemKey, parseItem, isSaved, newFolderId, newTopicId } from "./store.js";
 import {
   BUILTIN, allVersions, hasVersion, versionMeta, getChapter, loadImported,
   prefetchVersion, importVersion, removeVersion, guessMeta,
@@ -707,6 +707,12 @@ actionbar.addEventListener("click", async (e) => {
       if (pieces.length) openRangeNote({ pieces });
       else openNote(verses[0]);
       break;
+    case "pray": {
+      const { b, c } = pieces[0] || activeTab();
+      clearSelection();
+      openPrayPicker(runsOf(b, c, verses));
+      break;
+    }
     case "bookmark": {
       const { b, c } = pieces[0] || activeTab();
       clearSelection();
@@ -1895,10 +1901,24 @@ const PRAY_ICON = {
   bookmark: '<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>',
   book: '<svg viewBox="0 0 24 24"><path d="M12 6.5C10.5 5 8 4.5 4 4.5v14c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-14c-4 0-6.5.5-8 2z"/><path d="M12 6.5v14"/></svg>',
 };
-const prayTopic = (id) => PRAY_TOPICS.find((p) => p.id === id);
+/** A topic with all its passages: built-in ones first, then those the user added (mine). */
+function prayTopic(id) {
+  const base = PRAY_TOPICS.find((p) => p.id === id);
+  const mine = (items) => (items || []).map((k) => ({ ...parseItem(k), mine: true }));
+  if (base) return state.pray.extra[id]?.length ? { ...base, vs: [...base.vs, ...mine(state.pray.extra[id])] } : base;
+  const u = state.pray.topics.find((x) => x.id === id);
+  return u && { id: u.id, custom: true, zhs: u.name, zht: u.name, en: u.name, vs: mine(u.items) };
+}
+/** The list of passages the user added to a topic (made if needed). */
+function topicItems(id) {
+  const u = state.pray.topics.find((x) => x.id === id);
+  return u ? u.items : (state.pray.extra[id] ||= []);
+}
+const rKey = (r) => itemKey(r.b, r.c, r.v, r.to);
+const persistPray = () => persist("pray");
 // Name in the interface language, and the other language as a subtitle.
 const prName = (o) => (isEn() ? o.en : trad() ? o.zht : o.zhs);
-const prOther = (o) => (isEn() ? (trad() ? o.zht : o.zhs) : o.en);
+const prOther = (o) => (o.custom ? "" : isEn() ? (trad() ? o.zht : o.zhs) : o.en);
 const stripNotes = (s) => (s || "").replace(/（[注註]：[^）]*）/g, "");
 const rangeTail = (r) => `${r.c}:${r.v}${r.to > r.v ? "–" + r.to : ""}`;
 
@@ -2010,41 +2030,185 @@ function openPrayPage() {
         <span class="pr-t">${esc(prName(p))}</span><span class="pr-s">${esc(prOther(p))}</span>
         <span class="pr-n">${p.creed ? t("pray.creedFull") : t("pray.count", { n: p.vs.length })}</span></button>`).join("")}</div>`;
   }).join("");
-  const body = openPage("pray", t("tab.pray"), `<p class="pr-intro">${t("pray.intro")}</p>${sections}`);
+  const mine = state.pray.topics.map((u) => `<button class="pr-card mine" data-topic="${u.id}">
+      <span class="pr-t">${esc(u.name)}</span><span class="pr-n">${t("pray.count", { n: u.items.length })}</span></button>`).join("");
+  const body = openPage("pray", t("tab.pray"), `<p class="pr-intro">${t("pray.intro")}</p>
+    <div class="pr-sec">${t("pray.mine")}</div><div class="pr-grid">${mine}
+      <div class="pr-card pr-new" id="pr-new"><button data-newtopic>${ICON.plus}<span>${t("pray.newTopic")}</span></button></div></div>
+    ${sections}`);
   here = ["pray"];
   body.onclick = (e) => {
+    if (e.target.closest("[data-newtopic]")) {
+      $("#pr-new", body).innerHTML = topicForm();
+      return $("#pr-new input", body).focus();
+    }
     const el = e.target.closest("[data-topic]");
     if (el) openPrayTopic(el.dataset.topic);
   };
+  body.onsubmit = (e) => {
+    e.preventDefault();
+    const name = $("#pr-new input", body).value.trim();
+    if (!name) return;
+    const id = newTopicId();
+    state.pray.topics.push({ id, name, items: [] });
+    persistPray();
+    openPrayTopic(id);
+  };
+}
+
+const topicForm = (value = "") => `<form class="fav-form"><input maxlength="60" placeholder="${t("pray.topicName")}" value="${esc(value)}" enterkeyhint="done">
+  <button class="btn primary">${t(value ? "save" : "fav.create")}</button></form>`;
+
+/** Rename or delete a topic of the user's own. */
+function openTopicEdit(id) {
+  const u = state.pray.topics.find((x) => x.id === id);
+  const body = openSheet(t("pray.editTopic"), `${topicForm(u.name)}
+    <div class="fav-del"><button class="btn danger" data-del-topic>${t("pray.deleteTopic")}</button></div>`);
+  body.onsubmit = (e) => {
+    e.preventDefault();
+    const name = $("input", body).value.trim();
+    if (!name) return;
+    u.name = name;
+    persistPray();
+    closeSheet();
+    openPrayTopic(id);
+  };
+  body.onclick = (e) => {
+    if (!e.target.closest("[data-del-topic]") || !confirm(t("pray.deleteConfirm", { name: u.name }))) return;
+    state.pray.topics = state.pray.topics.filter((x) => x !== u);
+    for (const k of Object.keys(state.pray.notes)) if (k.startsWith(id + "|")) delete state.pray.notes[k];
+    persistPray();
+    closeSheet();
+    openPrayPage();
+  };
+}
+
+/* ---------- 小记: a side note on a passage in a topic, written in place ---------- */
+
+const snKey = (id, r) => `${id}|${rKey(r)}`;
+function snHTML(key) {
+  const n = state.pray.notes[key];
+  if (!n) return `<button class="pr-sn-add" data-sn-edit>${ICON.plus}<span>${t("pray.sideNote")}</span></button>`;
+  return `<button class="pr-sn-box${n.done ? " done" : ""}" data-sn-edit>
+    <span class="pr-sn-h">${t("pray.sideNote")} · ${shortDay(n.t)}${n.done ? `<span class="pr-sn-ok">✓ ${t("pray.answered")}</span>` : ""}</span>
+    <span class="pr-sn-t">${esc(n.text)}</span></button>`;
+}
+/** Open the side note in el for writing; it is kept when you tap 完成 or leave it. */
+function editSideNote(el) {
+  if (el.querySelector("textarea")) return;
+  const key = el.dataset.sn;
+  const n = state.pray.notes[key];
+  el.innerHTML = `<textarea class="pr-sn-in" rows="3" placeholder="${t("pray.snPh")}">${esc(n?.text || "")}</textarea>
+    <div class="pr-sn-row"><label class="pr-sn-done"><input type="checkbox"${n?.done ? " checked" : ""}><span>${t("pray.answered")}</span></label>
+    <button class="btn primary" data-sn-save>${t("act.done")}</button></div>`;
+  const ta = el.querySelector("textarea");
+  const box = el.querySelector("input");
+  const save = () => {
+    if (!el.querySelector("textarea")) return;
+    const text = ta.value.trim();
+    if (!text) delete state.pray.notes[key];
+    else {
+      const same = n && n.text === text;
+      const done = box.checked ? n?.done || Date.now() : undefined;
+      state.pray.notes[key] = { text, t: same ? n.t : Date.now(), ...(done ? { done } : {}) };
+    }
+    persistPray();
+    el.innerHTML = snHTML(key);
+  };
+  el.querySelector("[data-sn-save]").onclick = (e) => { e.stopPropagation(); save(); };
+  // Leaving the box keeps what was written; its own checkbox and button don't count
+  // (iOS doesn't focus a tapped checkbox, so remember touches inside the box).
+  const opened = Date.now();
+  let touched = 0;
+  el.onpointerdown = () => (touched = Date.now());
+  // (No onfocusout property in every browser: swap the listener by hand.)
+  if (el._snOut) el.removeEventListener("focusout", el._snOut);
+  el._snOut = (e) => {
+    if (el.contains(e.relatedTarget)) return;
+    const inside = touched > opened && Date.now() - touched < 400;
+    setTimeout(() => !el.contains(document.activeElement) && !inside && save(), 0);
+  };
+  el.addEventListener("focusout", el._snOut);
+  ta.focus();
+  ta.setSelectionRange(ta.value.length, ta.value.length);
 }
 
 function openPrayTopic(id) {
   const p = prayTopic(id);
+  if (!p) return openPrayPage();
   if (p.creed) return openCreed();
-  const body = openPage("pray", prName(p), `<button class="pr-start" data-k="0">${PLAY_ICON}<span>${t("pray.start")}</span></button><div id="pr-list"></div>`,
-    { back: { label: t("tab.pray"), onClick: openPrayPage }, actions: versionPill() });
+  const more = p.custom ? `<button class="page-more" id="topic-more" aria-label="${t("pray.editTopic")}">${ICON.more}</button>` : "";
+  const body = openPage("pray", prName(p), `<button class="pr-start" data-k="0"${p.vs.length ? "" : " hidden"}>${PLAY_ICON}<span>${t("pray.start")}</span></button>
+    <div id="pr-list"></div><div id="pr-mine" class="pr-mine"></div>
+    <form class="fav-form pr-addf"><input id="pr-ref" placeholder="${t("fav.addPh")}" enterkeyhint="done" autocomplete="off">
+      <button class="btn primary">${t("fav.add")}</button></form>`,
+    { back: { label: t("tab.pray"), onClick: openPrayPage }, actions: versionPill() + more });
   here = ["topic", id];
-  const list = $("#pr-list", body);
+  $("#topic-more")?.addEventListener("click", () => openTopicEdit(id));
+  const card = (r, k, html) => `<div class="pr-v" role="button" tabindex="0" data-k="${k}"${r.mine ? ` data-id="${rKey(r)}"` : ""}>
+      <div class="pr-ref">${r.mine ? `<span class="drag" aria-label="${t("fav.drag")}">${ICON.drag}</span>` : ""}${prRefs(r)}</div>${html}
+      <div class="pr-foot">${r.mine ? `<span class="pr-tag">${t("pray.mineTag")}</span><button class="pr-rm" data-rm="${k}" aria-label="${t("pray.remove")}">${ICON.trash}</button>` : ""}
+        <button class="pr-save${isSaved(rKey(r)) ? " on" : ""}" data-save="${k}" aria-label="${t("act.bookmark")}">${PRAY_ICON.bookmark}</button></div>
+      <div class="pr-sn" data-sn="${snKey(id, r)}">${snHTML(snKey(id, r))}</div></div>`;
+  let cur = p;
   const fill = async () => {
     const gen = pageGen;
-    const rows = await Promise.all(p.vs.map((r) => passageData(r).then((d) => d.html, loadErrorHTML)));
+    cur = prayTopic(id);
+    const rows = await Promise.all(cur.vs.map((r) => passageData(r).then((d) => d.html, loadErrorHTML)));
     if (gen !== pageGen) return;
-    list.innerHTML = p.vs.map((r, k) => `<div class="pr-v" role="button" tabindex="0" data-k="${k}"><div class="pr-ref">${prRefs(r)}</div>${rows[k]}
-      <div class="pr-foot"><button class="pr-save${isSaved(itemKey(r.b, r.c, r.v, r.to)) ? " on" : ""}" data-save="${k}" aria-label="${t("act.bookmark")}">${PRAY_ICON.bookmark}</button></div></div>`).join("");
+    $(".pr-start", body).hidden = !cur.vs.length;
+    const own = cur.vs.filter((r) => !r.mine).length;
+    $("#pr-list", body).innerHTML = cur.vs.slice(0, own).map((r, k) => card(r, k, rows[k])).join("")
+      || (cur.custom && !cur.vs.length ? `<div class="empty-state">${t("pray.emptyTopic")}</div>` : "");
+    $("#pr-mine", body).innerHTML = cur.vs.slice(own).map((r, i) => card(r, own + i, rows[own + i])).join("");
   };
+  sortable($("#pr-mine", body), (keys) => {
+    const items = topicItems(id);
+    if (keys.length === items.length && keys.every((k) => items.includes(k))) items.splice(0, items.length, ...keys);
+    persistPray();
+    fill();
+  });
   pageRedraw = fill;
   body.onclick = (e) => {
+    const sn = e.target.closest(".pr-sn");
+    if (sn) {
+      if (e.target.closest("[data-sn-edit]")) editSideNote(sn);
+      return;
+    }
+    if (e.target.closest(".drag")) return;
+    const rm = e.target.closest("[data-rm]");
+    if (rm) {
+      const r = cur.vs[Number(rm.dataset.rm)];
+      const key = snKey(id, r);
+      if (state.pray.notes[key] && !confirm(t("pray.removeConfirm"))) return;
+      const items = topicItems(id);
+      items.splice(items.indexOf(rKey(r)), 1);
+      delete state.pray.notes[key];
+      persistPray();
+      return fill();
+    }
     const sv = e.target.closest("[data-save]");
     if (sv) {
-      const r = p.vs[Number(sv.dataset.save)];
-      const k = itemKey(r.b, r.c, r.v, r.to);
+      const k = rKey(cur.vs[Number(sv.dataset.save)]);
       return openSavePicker([k], () => {
         sv.classList.toggle("on", isSaved(k));
         if (rendered) render({ scrollTo: topVisibleVerse() || activeTab().v });
       });
     }
     const el = e.target.closest("[data-k]");
-    if (el) openPrayFocus(id, Number(el.dataset.k));
+    if (el && !e.target.closest("form")) openPrayFocus(id, Number(el.dataset.k));
+  };
+  body.onsubmit = async (e) => {
+    e.preventDefault();
+    const input = $("#pr-ref", body);
+    const k = await parseItemRef(input.value);
+    if (!k) return toast(t("fav.badRef"));
+    if (cur.vs.some((r) => rKey(r) === k)) return toast(t("pray.already"));
+    topicItems(id).push(k);
+    persistPray();
+    input.value = "";
+    toast(t("fav.added", { ref: itemRef(k) }));
+    fill();
   };
   fill();
 }
@@ -2058,7 +2222,9 @@ function openPrayFocus(id, k, { autoplay = false } = {}) {
   const body = openPage("pray", `${k + 1} / ${n}`, `<div class="pr-focus">
       ${n > 1 ? `<div class="pr-prog">${p.vs.map((_, j) => `<i class="${j === k ? "on" : ""}"></i>`).join("")}</div>` : ""}
       <div class="pr-ref">${prRefs(r)}</div>
-      <div id="pr-before" class="pr-ctx"></div><div id="pr-text"></div><div id="pr-after" class="pr-ctx"></div>
+      <div id="pr-before" class="pr-ctx"></div><div id="pr-text"></div>
+      <div class="pr-sn pr-sn-focus" data-sn="${snKey(id, r)}">${snHTML(snKey(id, r))}</div>
+      <div id="pr-after" class="pr-ctx"></div>
       <p class="pr-hint">${t("pray.selectHint")}</p></div>
     <div class="pr-ctl"><div class="pr-tools">
       <button data-act="bm"></button>
@@ -2100,6 +2266,11 @@ function openPrayFocus(id, k, { autoplay = false } = {}) {
   }).then(drawPlay);
   pageRedraw = fill;
   body.onclick = (e) => {
+    const sn = e.target.closest(".pr-sn");
+    if (sn) {
+      if (e.target.closest("[data-sn-edit]")) editSideNote(sn);
+      return;
+    }
     const rnote = e.target.closest("[data-rnote]");
     if (rnote) return openRangeNote({ g: rnote.dataset.rnote });
     const vnote = e.target.closest("[data-vnote]");
@@ -2195,6 +2366,7 @@ function listClicks(body, redraw) {
       if (kind === "note" && confirm(t("confirm.deleteNote"))) delete state.notes[k];
       if (kind === "rnote" && confirm(t("confirm.deleteNote"))) deleteRangeNote(k);
       if (kind === "mark") delete state.marks[k];
+      if (kind === "sn" && confirm(t("confirm.deleteNote"))) delete state.pray.notes[k.replace("~", "|")];
       if (kind === "rmark") {
         for (const p of groupPieces(k)) {
           delete state.ranges[p.id].hl;
@@ -2202,7 +2374,7 @@ function listClicks(body, redraw) {
           if (!state.rnotes[k]) delete state.ranges[p.id];
         }
       }
-      persist("notes", "marks", "ranges", "rnotes");
+      persist("notes", "marks", "ranges", "rnotes", "pray");
       redraw();
       if (rendered) render({ scrollTo: topVisibleVerse() || activeTab().v });
       return;
@@ -2210,9 +2382,10 @@ function listClicks(body, redraw) {
     const pray = e.target.closest("[data-pray]");
     if (pray) {
       const [id, k, item] = pray.dataset.pray.split("|");
-      const r = prayTopic(id)?.vs[Number(k)];
-      // The topic's passages could change in a later version; then open the chapter.
-      if (r && itemKey(r.b, r.c, r.v, r.to) === item) return openPrayFocus(id, Number(k));
+      // Passages can be added or removed since; find this one again, or open its chapter.
+      const vs = prayTopic(id)?.vs || [];
+      const at = rKey(vs[Number(k)] || {}) === item ? Number(k) : vs.findIndex((r) => rKey(r) === item);
+      if (at >= 0) return openPrayFocus(id, at);
       const { b, c, v } = parseItem(item);
       showReader();
       return go(b, c, v, { flash: true });
@@ -2353,6 +2526,51 @@ async function parseItemRef(q) {
   return to < r.verse ? null : itemKey(r.book, r.chapter, r.verse, to);
 }
 
+/** Add passages to prayer topics: tick the topics, or make a new one. */
+function openPrayPicker(items) {
+  const body = openSheet(t("pray.pickTitle"), `<div class="note-ref">${esc(items.map(itemRef).join("、"))}</div>
+    <div id="pp-list"></div><div class="note-actions"><button class="btn primary" id="pp-done">${t("act.done")}</button></div>`);
+  const row = (p) => {
+    const all = p.vs.map(rKey);
+    const fixed = items.every((k) => !p.custom && PRAY_TOPICS.find((x) => x.id === p.id).vs.some((r) => rKey(r) === k));
+    const n = items.filter((k) => all.includes(k)).length;
+    return `<li><button data-pt="${p.id}" class="${n === items.length ? "on" : n ? "some" : ""}"${fixed ? " disabled" : ""}>
+      ${p.custom ? ICON.folder : PRAY_NAV_ICON}<span class="nm">${esc(prName(p))}</span>
+      <span class="ct">${fixed ? t("pray.inTopic") : p.vs.length}</span><span class="ck"></span></button></li>`;
+  };
+  const draw = () => {
+    $("#pp-list", body).innerHTML = `<div class="pp-sec">${t("pray.mine")}</div><ul class="fav-pick">${state.pray.topics.map((u) => row(prayTopic(u.id))).join("")}</ul>
+      <div id="pp-new"><button class="fav-new-btn" data-new>${ICON.plus}<span>${t("pray.newTopic")}</span></button></div>
+      ${PRAY_SECTIONS.map((sec, si) => `<div class="pp-sec">${esc(prName(sec))}</div><ul class="fav-pick">${PRAY_TOPICS.filter((p) => p.sec === si && !p.creed).map((p) => row(prayTopic(p.id))).join("")}</ul>`).join("")}`;
+  };
+  body.onclick = (e) => {
+    const b = e.target.closest("[data-pt]");
+    if (b) {
+      const id = b.dataset.pt;
+      const list = topicItems(id);
+      const has = prayTopic(id).vs.map(rKey);
+      if (items.every((k) => has.includes(k))) for (const k of items) { const i = list.indexOf(k); if (i >= 0) list.splice(i, 1); }
+      else list.push(...items.filter((k) => !has.includes(k)));
+      persistPray();
+      return draw();
+    }
+    if (e.target.closest("[data-new]")) {
+      $("#pp-new", body).innerHTML = topicForm();
+      return $("#pp-new input", body).focus();
+    }
+    if (e.target.closest("#pp-done")) closeSheet();
+  };
+  body.onsubmit = (e) => {
+    e.preventDefault();
+    const name = $("#pp-new input", body).value.trim();
+    if (!name) return;
+    state.pray.topics.push({ id: newTopicId(), name, items: [...items] });
+    persistPray();
+    draw();
+  };
+  draw();
+}
+
 /** The bottom sheet for saving passages: tick the folders they go in, or make a new one. */
 function openSavePicker(items, onDone) {
   const body = openSheet(t("fav.title"), `<div class="note-ref">${esc(items.map(itemRef).join("、"))}</div>
@@ -2436,7 +2654,7 @@ function sortable(list, onEnd) {
     const handle = e.target.closest(".drag");
     if (!handle || !list.contains(handle)) return;
     e.preventDefault();
-    const li = handle.closest("li");
+    const li = handle.closest("[data-id]");
     const start = e.clientY;
     const top0 = li.offsetTop;
     li.classList.add("dragging");
@@ -2571,9 +2789,18 @@ function drawNotes(list) {
       const first = groupPieces(g)[0];
       return first && { k: vkey(first.b, first.c, first.v), del: `rnote|${g}`, quote: groupQuote(g), ...n, b: first.b, c: first.c, v: first.v };
     }).filter(Boolean),
+    ...Object.entries(state.pray.notes).map(([key, n]) => {
+      const [id, item] = key.split("|");
+      const p = prayTopic(id);
+      return p && { sn: key, del: `sn|${id}~${item}`, topic: p, item, ...n };
+    }).filter(Boolean),
   ].sort((a, z) => z.t - a.t);
   if (!items.length) return (list.innerHTML = emptyState(t("empty.notes")));
-  list.innerHTML = `<ul class="list">${items.map((n) => `<li><div class="row"><button class="main" data-open="${n.k}" style="text-align:left">
+  list.innerHTML = `<ul class="list">${items.map((n) => n.sn ? `<li><div class="row"><button class="main" data-pray="${esc(n.topic.id)}|-1|${n.item}" style="text-align:left">
+        <div class="ref"><span class="h-pray">${PRAY_NAV_ICON}</span>${esc(prName(n.topic))} · ${esc(itemRef(n.item))} <span class="hint">· ${fmtDate(n.t)}</span></div>
+        ${n.done ? `<div class="sub pr-sn-ok">✓ ${t("pray.answered")}</div>` : ""}
+        <div class="sub note">${esc(n.text)}</div></button>
+        <button class="del" data-del="${n.del}" aria-label="${t("delete")}">${ICON.trash}</button></div></li>` : `<li><div class="row"><button class="main" data-open="${n.k}" style="text-align:left">
         <div class="ref">${esc(refText(n.b, n.c, n.v))} <span class="hint">· ${fmtDate(n.t)}</span></div>
         ${n.quote ? `<div class="sub quote">${esc(n.quote)}</div>` : ""}
         <div class="sub note">${esc(n.text)}</div></button>
