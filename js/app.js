@@ -636,6 +636,23 @@ function updateActionbar() {
   $$("#colors button").forEach((btn) => btn.classList.toggle("on", btn.dataset.c === current));
 }
 
+/* The buttons on the action bar: their order, and which are shown (Settings → toolbar). 完成 stays last. */
+const ACTS = ["note", "pray", "bookmark", "read", "copy", "image", "clear"];
+function actLayout() {
+  const saved = (state.settings.actOrder || []).filter((a) => ACTS.includes(a));
+  return { order: [...new Set([...saved, ...ACTS])], hide: new Set(state.settings.actHide || []) };
+}
+function applyActions() {
+  const row = $(".ab-actions", actionbar);
+  const { order, hide } = actLayout();
+  for (const a of order) {
+    const btn = $(`[data-act="${a}"]`, row);
+    row.insertBefore(btn, $(".done", row));
+    btn.hidden = hide.has(a);
+  }
+}
+applyActions();
+
 $("#mark-mode").addEventListener("click", (e) => {
   const btn = e.target.closest("[data-mode]");
   if (!btn) return;
@@ -3565,6 +3582,12 @@ function openSettings(focusImport = false) {
       <div class="set-col"><span class="lbl">${t("theme.lightLooks")}</span><div class="looks" id="looks-light">${lookButtons("light", s.lightTheme)}</div></div>
       <div class="set-col"><span class="lbl">${t("theme.darkLooks")}</span><div class="looks" id="looks-dark">${lookButtons("dark", s.darkTheme)}</div></div></div>
 
+    <div class="set-title">${t("set.toolbar")}</div>
+    <div class="set-group tb-group"><div class="ab-actions tb-prev" id="tb-prev" aria-hidden="true"></div>
+      <p class="theme-note tb-hint">${t("toolbar.hint")}</p>
+      <ul class="tb-list" id="tb-list"></ul>
+      <div class="tb-foot"><button class="btn" id="tb-reset">${t("toolbar.reset")}</button></div></div>
+
     <div class="set-title">${t("set.tts")}</div>
     <div class="set-group">
       <div class="set-row"><span class="lbl" style="white-space:nowrap">${t("tts.content")}</span>
@@ -3611,6 +3634,7 @@ function openSettings(focusImport = false) {
     <input type="file" id="file-backup" accept=".json,application/json" hidden>`);
   here = ["settings"];
   accountClicks(body);
+  toolbarSettings(body);
 
   $("#ui-lang", body).onclick = (e) => {
     const el = e.target.closest("[data-v]");
@@ -3839,6 +3863,44 @@ function paintSync() {
   const chip = $("#acct-st"), sub = $("#acct-sub");
   if (chip) chip.innerHTML = statusChip();
   if (sub) sub.textContent = syncLine();
+}
+
+/** Settings → the toolbar for selected verses: a preview, then drag to reorder and switches to hide. */
+function toolbarSettings(body) {
+  const list = $("#tb-list", body), prev = $("#tb-prev", body);
+  const icon = (a) => $(`[data-act="${a}"] svg`, actionbar).outerHTML;
+  const label = (a) => t(a === "bookmark" ? "act.bookmark" : "act." + a);
+  const draw = () => {
+    const { order, hide } = actLayout();
+    prev.innerHTML = order.filter((a) => !hide.has(a)).map((a) => `<button tabindex="-1">${icon(a)}<span>${label(a)}</span></button>`).join("")
+      + `<button class="done" tabindex="-1">${t("act.done")}</button>`;
+    list.innerHTML = order.map((a) => `<li data-id="${a}" class="${hide.has(a) ? "off" : ""}"><span class="drag" aria-label="${t("fav.drag")}">${ICON.drag}</span>
+      <span class="tb-ic">${icon(a)}</span><span class="tb-name">${label(a)}</span>
+      <button class="tb-sw" role="switch" data-tb="${a}" aria-checked="${!hide.has(a)}" aria-label="${label(a)}"><b></b></button></li>`).join("");
+  };
+  const save = () => {
+    persist("settings");
+    applyActions();
+    draw();
+  };
+  sortable(list, (ids) => {
+    state.settings.actOrder = ids;
+    save();
+  });
+  list.addEventListener("click", (e) => {
+    const sw = e.target.closest("[data-tb]");
+    if (!sw) return;
+    const hide = new Set(state.settings.actHide || []);
+    hide.has(sw.dataset.tb) ? hide.delete(sw.dataset.tb) : hide.add(sw.dataset.tb);
+    state.settings.actHide = [...hide];
+    save();
+  });
+  $("#tb-reset", body).onclick = () => {
+    delete state.settings.actOrder;
+    delete state.settings.actHide;
+    save();
+  };
+  draw();
 }
 
 function accountClicks(body) {

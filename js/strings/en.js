@@ -348,4 +348,7 @@ export default {
   "me.clear": "Clear",
   "me.prayNotes": "Prayer notes",
   "me.none": "Nothing found for “{q}”",
+  "set.toolbar": "Toolbar for selected verses",
+  "toolbar.hint": "Hold ≡ and drag to change the order; turn off buttons you don't use. “Done” always stays on the right.",
+  "toolbar.reset": "Reset to default",
 };

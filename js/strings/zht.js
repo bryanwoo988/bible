@@ -344,4 +344,7 @@ export default {
   "me.clear": "清除",
   "me.prayNotes": "禱告小記",
   "me.none": "沒有找到「{q}」",
+  "set.toolbar": "選取經文時的工具列",
+  "toolbar.hint": "按住 ≡ 上下拖動可以換順序；不用的按鈕可以關掉。「完成」固定在最右邊。",
+  "toolbar.reset": "恢復預設",
 };
