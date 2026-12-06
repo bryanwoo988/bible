@@ -6,7 +6,7 @@
 const PREFIX = "bible-";
 // Must be "v" + the app version at the top of js/releases.js: the open app compares
 // the two to tell whether a newly installed worker is a newer version than itself.
-const VERSION = "v1.13.0";
+const VERSION = "v1.13.1";
 const SHELL = `${PREFIX}shell-${VERSION}`;
 const DATA = `${PREFIX}data-v1`; // bump only when the text files change
 // Names used before the prefix (up to shell-v11 / data-v1). Nobody else on

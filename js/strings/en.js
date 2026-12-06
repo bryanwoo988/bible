@@ -228,7 +228,6 @@ export default {
   "fav.edit": "Edit folder",
   "fav.delMove": "Delete folder, move its verses to Unsorted",
   "fav.delAll": "Delete folder and its verses",
-  "fav.delAllConfirm": "Delete this folder and the {n} passages in it?",
   "fav.drag": "Hold and drag to reorder",
   "fav.add": "Add",
   "fav.addPh": "Add a verse, e.g. John 3:16 or Phil 4:6-7",
@@ -272,4 +271,5 @@ export default {
   "fav.removed": "Removed {ref}",
   "undo": "Undo",
   "undone": "Restored",
+  "fav.folderDeleted": "Deleted folder “{name}”",
 };

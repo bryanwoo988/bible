@@ -2720,7 +2720,7 @@ function openFolderEdit(f, after) {
   body.onclick = (e) => {
     const d = e.target.closest("[data-del-folder]")?.dataset.delFolder;
     if (!d) return;
-    if (d === "all" && f.items.length && !confirm(t("fav.delAllConfirm", { n: f.items.length }))) return;
+    const snap = snapshot();
     if (d === "move") {
       const inbox = state.folders[0];
       inbox.items.unshift(...f.items.filter((k) => !inbox.items.includes(k)));
@@ -2729,6 +2729,11 @@ function openFolderEdit(f, after) {
     saveFolders();
     closeSheet();
     after("deleted");
+    // Back on 我的 → 收藏 by now: 撤销 redraws the folder list there.
+    undoToast(t("fav.folderDeleted", { name: f.name }), snap, () => {
+      const list = $("#lib-list");
+      if (list && $("#fav-sort", list)) drawFolders(list);
+    });
   };
 }
 

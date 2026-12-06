@@ -3,6 +3,14 @@
 // once, and Settings → "What's new" lists them all (whatsnew.js).
 export const RELEASES = [
   {
+    v: "1.13.1", date: "2026-12-06",
+    notes: {
+      zh: ["删除收藏文件夹后也能在 3 秒内按「撤销」，文件夹和里面的经文都会回到原来的位置"],
+      zht: ["刪除收藏資料夾後也能在 3 秒內按「撤銷」，資料夾和裡面的經文都會回到原來的位置"],
+      en: ["Deleting a saved folder can be undone too: tap “Undo” within 3 seconds and the folder comes back where it was, with its passages"],
+    },
+  },
+  {
     v: "1.13.0", date: "2026-12-06",
     notes: {
       zh: [

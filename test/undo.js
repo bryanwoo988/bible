@@ -26,6 +26,11 @@ const check = (ok, msg) => { console.log((ok ? "ok   " : "FAIL ") + msg); if (!o
       localStorage.setItem("bible.tabs", JSON.stringify([{ b: 42, c: 3, v: 16 }]));
       localStorage.setItem("bible.history", JSON.stringify([{ b: 42, c: 3, v: 16, t: Date.now() }]));
       localStorage.setItem("bible.notes", JSON.stringify({ "42.3.16": { text: "神爱世人", t: Date.now() } }));
+      localStorage.setItem("bible.folders", JSON.stringify([
+        { id: "inbox", name: "", items: [] },
+        { id: "f1", name: "主祷文", items: ["40.6.9-13"] },
+        { id: "f2", name: "福音", items: ["43.3.16"] },
+      ]));
       localStorage.setItem("bible.marks", JSON.stringify({ "42.3.17": { hl: "green", t: Date.now() } }));
     });
     const p = await ctx.newPage();
@@ -84,6 +89,32 @@ const check = (ok, msg) => { console.log((ok ? "ok   " : "FAIL ") + msg); if (!o
     await p.click('[data-nav="bible"]');
     await p.waitForTimeout(300);
     check(await p.$('.v[data-v="17"][data-hl="green"]') && await p.$('.v[data-v="16"] .note-preview'), "the reader shows them again");
+
+    // Deleting a folder (from its page, with its passages): 撤销 brings it back in place
+    await p.click('[data-nav="me"]');
+    await p.click('#lib-seg [data-tab="bookmarks"]');
+    await p.click('[data-folder="f1"]');
+    await p.waitForSelector("#fav-items [data-text]");
+    await p.click("#fav-more");
+    await p.click('[data-del-folder="all"]');
+    await p.waitForSelector('[data-folder="f2"]');
+    check((await ls("folders")).map((f) => f.id).join() === "inbox,f2" && !(await p.$('[data-folder="f1"]')), "folder deleted, back on 收藏");
+    check((await p.textContent("#toast")).includes("已删除文件夹「主祷文」"), "toast: 已删除文件夹「主祷文」 · 撤销");
+    await p.waitForTimeout(300);
+    await shot("u3-folder.png");
+    await undo();
+    let fs = await ls("folders");
+    check(fs.map((f) => f.id).join() === "inbox,f1,f2" && fs[1].items.join() === "40.6.9-13" && await p.$('[data-folder="f1"]'), "撤销 brings the folder and its passages back, in place");
+    // From the list, moving its passages to 未分类
+    await p.click('[data-fedit="f2"]');
+    await p.click('[data-del-folder="move"]');
+    fs = await ls("folders");
+    check(fs.length === 2 && fs[0].items.join() === "43.3.16", "deleted, passages moved to 未分类");
+    await undo();
+    fs = await ls("folders");
+    check(fs.map((f) => f.id).join() === "inbox,f1,f2" && !fs[0].items.length && await p.$('[data-folder="f2"]'), "撤销 undoes the move too");
+    await p.click('[data-nav="bible"]');
+    await p.waitForTimeout(300);
 
     // After 3 seconds the toast goes and the delete stays
     await p.click('.v[data-v="16"] .note-preview');

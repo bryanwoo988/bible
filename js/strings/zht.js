@@ -228,7 +228,6 @@ export default {
   "fav.edit": "編輯資料夾",
   "fav.delMove": "刪除資料夾，經文移到「未分類」",
   "fav.delAll": "連經文一起刪除",
-  "fav.delAllConfirm": "刪除這個資料夾和裡面的 {n} 段經文？",
   "fav.drag": "按住拖動排列",
   "fav.add": "加入",
   "fav.addPh": "加經文，例如 約3:16 或 腓4:6-7",
@@ -272,4 +271,5 @@ export default {
   "fav.removed": "已刪除 {ref}",
   "undo": "撤銷",
   "undone": "已恢復",
+  "fav.folderDeleted": "已刪除資料夾「{name}」",
 };
