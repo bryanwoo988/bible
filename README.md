@@ -55,6 +55,7 @@ python3 -m http.server 8765
 `node test/sweep.js` opens every page in 简体, 繁體 and English, light and dark, on a small phone, and checks for JS errors, anything spilling out of its box and untranslated text.
 `node test/undo.js` checks that deleting a note, a highlight or a saved passage offers 撤销 for 3 seconds.
 `node test/sync.js` checks Google sign-in and sync between a phone and an iPad (Firebase replaced by `test/fake-firebase.js`): data going up on first sign-in, another device's edits reaching an open page, deletes, changes made on both at once, and signing out.
+`node test/perf.js` measures how long the app takes to open on a slow phone over a mobile connection (first visit and later visits, signed out and signed in).
 `node test/folder-select.js` checks 选择 in a folder: select all, move, copy, merge into one passage and delete.
 
 After editing `js/strings/zhs.js` or `js/intro.js`, regenerate the 繁體 files (needs `pip install opencc-python-reimplemented`):

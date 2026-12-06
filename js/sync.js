@@ -129,6 +129,10 @@ export function initSync(h) {
       if (++S.stuck >= 2) reconnect();
     } else S.stuck = 0;
   }, 10000);
+}
+
+/** Signed in before: connect, once the app is on screen (Firebase is big; reading comes first). */
+export function connect() {
   if (S.user) loadFirebase().catch(() => { S.failed = true; S.error = "load"; tellStatus(); });
 }
 
