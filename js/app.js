@@ -35,8 +35,10 @@ const zhBookName = (b) => (trad() || state.settings.zh === "cuvt" ? BOOKS[b].zht
 // Book name in the interface language; the "other" name is shown as a subtitle.
 const bookName = (b) => (isEn() ? BOOKS[b].en : zhBookName(b));
 const otherBookName = (b) => (isEn() ? zhBookName(b) : BOOKS[b].en);
-const refText = (b, c, v) => `${bookName(b)} ${c}${v ? ":" + v : ""}`;
-const otherRef = (b, c, v) => `${otherBookName(b)} ${c}${v ? ":" + v : ""}`;
+// One psalm is "Psalm 23", the book is "Psalms".
+const enRefName = (b) => (b === 18 ? "Psalm" : BOOKS[b].en);
+const refText = (b, c, v) => `${isEn() ? enRefName(b) : bookName(b)} ${c}${v ? ":" + v : ""}`;
+const otherRef = (b, c, v) => `${isEn() ? otherBookName(b) : enRefName(b)} ${c}${v ? ":" + v : ""}`;
 const shortRef = (b, c, v) => {
   const abbr = isEn() ? BOOKS[b].enAbbr + " " : trad() ? toTrad(BOOKS[b].abbr) : BOOKS[b].abbr;
   return `${abbr}${c}${v ? ":" + v : ""}`;
@@ -72,7 +74,7 @@ async function render({ scrollTo, flash } = {}) {
   const tab = activeTab();
   const { b, c } = tab;
   const book = BOOKS[b];
-  $("#ref-label").textContent = `${bookName(b)} ${c}`;
+  $("#ref-label").textContent = refText(b, c);
   updateVersionLabels();
   document.title = `${bookName(b)} ${c} · ${t("app.title")}`;
   $("#btn-prev").disabled = b === 0 && c === 1;
@@ -790,7 +792,7 @@ function copySelection(pieces) {
   const { b, c } = pieces[0];
   const vs = [...new Set(pieces.map((p) => p.v))];
   const range = vs.length === 1 ? `${vs[0]}` : `${vs[0]}-${vs[vs.length - 1]}`;
-  return `${getSelection().toString().trim() || pieces.map((p) => p.q).join(" ")}\n— ${zhBookName(b)} ${c}:${range} / ${BOOKS[b].en} ${c}:${range}`;
+  return `${getSelection().toString().trim() || pieces.map((p) => p.q).join(" ")}\n— ${zhBookName(b)} ${c}:${range} / ${enRefName(b)} ${c}:${range}`;
 }
 
 function copyText(verses) {
@@ -806,7 +808,7 @@ function copyText(verses) {
   const first = verses[0], last = verses[verses.length - 1];
   const range = first === last ? `${first}` : `${first}-${last}`;
   const enName = versionMeta(englishVersion())?.short;
-  return `${lines.join("\n")}\n— ${zhBookName(b)} ${c}:${range} / ${BOOKS[b].en} ${c}:${range}${enName ? ` (${enName})` : ""}`;
+  return `${lines.join("\n")}\n— ${zhBookName(b)} ${c}:${range} / ${enRefName(b)} ${c}:${range}${enName ? ` (${enName})` : ""}`;
 }
 
 /* ============================================================
@@ -832,7 +834,7 @@ async function openShareImage(b, c, verses) {
   const runs = runsOf(b, c, verses).map((k) => { const r = parseItem(k); return [r.v, r.to]; });
   const [mod, tx] = await Promise.all([loadShare(), shareTexts(b, c, runs)]);
   if (!tx.zh && !tx.en) return toast(t("loadError"));
-  const o = { ...SHARE_DEFAULTS, ...(state.settings.share || {}) };
+  const o = { ...SHARE_DEFAULTS, lang: state.settings.textMode || "both", ...(state.settings.share || {}) };
   const both = tx.zh && tx.en;
   if (!both) o.lang = tx.zh ? "zh" : "en";
   const tail = `${c}:${runs.map(([v, to]) => (to > v ? `${v}–${to}` : v)).join(", ")}`;
@@ -851,7 +853,7 @@ async function openShareImage(b, c, verses) {
   let file = null, gen = 0;
   const draw = () => {
     const lang = o.lang;
-    const zhRef = `${zhBookName(b)} ${tail}`, enRef = `${BOOKS[b].en} ${tail}`;
+    const zhRef = `${zhBookName(b)} ${tail}`, enRef = `${enRefName(b)} ${tail}`;
     mod.drawCard(canvas, {
       ...o, zh: tx.zh, en: tx.en,
       ref: lang === "zh" ? zhRef : lang === "en" ? enRef : `${zhRef} · ${enRef}`,
@@ -1888,7 +1890,12 @@ function openRangeNote({ g = null, pieces = null }) {
   $("#note-save", body).onclick = () => {
     const text = ta.value.trim();
     if (!text) {
-      if (g) deleteRangeNote(g);
+      // Nothing written on new words: nothing to save or delete
+      if (!g) {
+        closeSheet();
+        return clearSelection();
+      }
+      deleteRangeNote(g);
       return done("toast.noteDeleted");
     }
     const id = g || addPieces(parts, {});
@@ -2123,7 +2130,7 @@ const rangeTail = (r) => `${r.c}:${r.v}${r.to > r.v ? "–" + r.to : ""}`;
 /** Both references of a passage; CSS hides one when only one language is shown. */
 function prRefs(r) {
   const zh = `<span class="pr-rz">${esc(zhBookName(r.b) + " " + rangeTail(r))}</span>`;
-  const en = `<span class="pr-re">${esc(BOOKS[r.b].en + " " + rangeTail(r))}</span>`;
+  const en = `<span class="pr-re">${esc(enRefName(r.b) + " " + rangeTail(r))}</span>`;
   return isEn() ? en + zh : zh + en;
 }
 
@@ -2858,11 +2865,11 @@ const folderById = (id) => state.folders.find((f) => f.id === id);
 const folderName = (f) => (f.id === "inbox" ? t("fav.inbox") : f.name);
 const itemRef = (k) => {
   const { b, c, v, to } = parseItem(k);
-  return `${bookName(b)} ${c}:${v}${to > v ? "–" + to : ""}`;
+  return `${refText(b, c, v)}${to > v ? "–" + to : ""}`;
 };
 const itemOtherRef = (k) => {
   const { b, c, v, to } = parseItem(k);
-  return `${otherBookName(b)} ${c}:${v}${to > v ? "–" + to : ""}`;
+  return `${otherRef(b, c, v)}${to > v ? "–" + to : ""}`;
 };
 
 let savedSet = null; // every verse inside a saved passage, for the reader's ribbons

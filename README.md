@@ -58,6 +58,7 @@ python3 -m http.server 8765
 `node test/perf.js` measures how long the app takes to open on a slow phone over a mobile connection (first visit and later visits, signed out and signed in).
 `node test/share.js [shots-dir]` checks verse pictures (look, size, language, font, the quote mark and footer switches, remembered choices, sharing a PNG; from the reader and the prayer page) and the search on 我的 (notes, marks, prayer notes, folders; tapping a result).
 `node test/toolbar.js [shots-dir]` checks Settings → the toolbar for selected verses: dragging a button to a new place, turning one off, the preview, the reader's bar after reopening, and reset; and that the colour dots fit on small phones in English.
+`node test/features.js` walks through the rest: chapters and tabs, Bible search (Chinese, English, references), verse and word notes, highlights and undo, copy, the book introduction, versions, languages, font size and display, backup and restore on another phone, and clearing history.
 `node test/folder-select.js` checks 选择 in a folder: select all, move, copy, merge into one passage and delete.
 
 After editing `js/strings/zhs.js` or `js/intro.js`, regenerate the 繁體 files (needs `pip install opencc-python-reimplemented`):

@@ -3,6 +3,26 @@
 // once, and Settings → "What's new" lists them all (whatsnew.js).
 export const RELEASES = [
   {
+    v: "1.18.1", date: "2026-12-06",
+    notes: {
+      zh: [
+        "修正：选了几个字按「笔记」后什么都没写就按「保存」，不会再出现「笔记已删除」",
+        "修正：英文的经文出处写成 “Psalm 23”（一篇诗篇），不再是 “Psalms 23”；书卷列表仍是 “Psalms”",
+        "经文图片第一次打开时，语言跟着你读经的显示方式（例如只显示中文，图片就先用中文）",
+      ],
+      zht: [
+        "修正：選了幾個字按「筆記」後什麼都沒寫就按「儲存」，不會再出現「筆記已刪除」",
+        "修正：英文的經文出處寫成 “Psalm 23”（一篇詩篇），不再是 “Psalms 23”；書卷列表仍是 “Psalms”",
+        "經文圖片第一次打開時，語言跟著你讀經的顯示方式（例如只顯示中文，圖片就先用中文）",
+      ],
+      en: [
+        "Fixed: tapping Save on a new note for selected words without writing anything no longer says “Note deleted”",
+        "Fixed: English references now say “Psalm 23” for one psalm instead of “Psalms 23”; the book list still says “Psalms”",
+        "The first time you make a verse picture, its language follows how you read (Chinese only, for example)",
+      ],
+    },
+  },
+  {
     v: "1.18.0", date: "2026-12-06",
     notes: {
       zh: [
