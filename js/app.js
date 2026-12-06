@@ -733,6 +733,12 @@ actionbar.addEventListener("click", async (e) => {
       clearSelection();
       ttsStart(verses[0]);
       break;
+    case "image": {
+      const { b, c } = pieces[0] || activeTab();
+      clearSelection();
+      openShareImage(b, c, verses);
+      break;
+    }
     case "copy": {
       const text = pieces.length ? copySelection(pieces) : copyText(verses);
       try {
@@ -784,6 +790,105 @@ function copyText(verses) {
   const range = first === last ? `${first}` : `${first}-${last}`;
   const enName = versionMeta(englishVersion())?.short;
   return `${lines.join("\n")}\n— ${zhBookName(b)} ${c}:${range} / ${BOOKS[b].en} ${c}:${range}${enName ? ` (${enName})` : ""}`;
+}
+
+/* ============================================================
+   Verse pictures: a passage on one of six backgrounds, to share or save
+   ============================================================ */
+
+const SHARE_ICON = '<svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>';
+const IMAGE_ICON = '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5-8 8"/></svg>';
+const SHARE_DEFAULTS = { look: "parchment", size: "square", lang: "both", font: "serif", quote: true, foot: true };
+let shareMod = null;
+const loadShare = () => (shareMod ||= import("./share.js"));
+
+/** The texts of a passage (verses v..to of one chapter, in one or more runs). */
+async function shareTexts(b, c, runs) {
+  const zhId = state.settings.zh, enId = englishVersion();
+  const [zc, ec] = await Promise.all([zhId ? getChapter(zhId, b, c).catch(() => null) : null, enId ? getChapter(enId, b, c).catch(() => null) : null]);
+  const part = (ch, sep) => (ch ? runs.map(([v, to]) => ch.slice(v - 1, to).map(stripNotes).filter(Boolean).join(sep)).filter(Boolean) : []);
+  return { zh: part(zc, "").join("……"), en: part(ec, " ").join(" … "), zhId: zc ? zhId : null, enId: ec ? enId : null };
+}
+
+/** Make a picture of a passage: pick a look, size, language and font, then share or save it. */
+async function openShareImage(b, c, verses) {
+  const runs = runsOf(b, c, verses).map((k) => { const r = parseItem(k); return [r.v, r.to]; });
+  const [mod, tx] = await Promise.all([loadShare(), shareTexts(b, c, runs)]);
+  if (!tx.zh && !tx.en) return toast(t("loadError"));
+  const o = { ...SHARE_DEFAULTS, ...(state.settings.share || {}) };
+  const both = tx.zh && tx.en;
+  if (!both) o.lang = tx.zh ? "zh" : "en";
+  const tail = `${c}:${runs.map(([v, to]) => (to > v ? `${v}–${to}` : v)).join(", ")}`;
+  const verName = (id) => (versionMeta(id)?.short || "").replace(/繁$/, "");
+  const seg = (key, opts) => `<div class="seg full" data-k="${key}">${opts.map((x) => `<button data-v="${x}" class="${o[key] === x ? "on" : ""}">${t(`share.${key}.${x}`)}</button>`).join("")}</div>`;
+  const sw = (key) => `<button class="sh-sw" role="switch" data-sw="${key}" aria-checked="${o[key]}"><span>${t("share." + key)}</span><b></b></button>`;
+  const body = openSheet(t("share.title"), `<div class="sh-prev"><canvas id="sh-canvas"></canvas></div>
+    <div class="sh-looks">${Object.entries(mod.LOOKS).map(([k, l]) => `<button data-look="${k}" class="${o.look === k ? "on" : ""}"><i style="background:${l.css}"></i>${t("share.look." + k)}</button>`).join("")}</div>
+    <div class="sh-row"><span>${t("share.size")}</span>${seg("size", ["square", "story", "wide"])}</div>
+    ${both ? `<div class="sh-row"><span>${t("share.lang")}</span>${seg("lang", ["both", "zh", "en"])}</div>` : ""}
+    <div class="sh-row"><span>${t("share.font")}</span>${seg("font", ["serif", "sans"])}</div>
+    ${sw("quote")}${sw("foot")}
+    <button class="btn primary sh-go" id="sh-go">${SHARE_ICON}<span>${t(navigator.canShare ? "share.share" : "share.save")}</span></button>`, { tall: true });
+  const canvas = $("#sh-canvas", body);
+  const name = `${BOOKS[b].en.replace(/\s+/g, "")}-${tail.replace(/[:–, ]+/g, "-")}.png`;
+  let file = null, gen = 0;
+  const draw = () => {
+    const lang = o.lang;
+    const zhRef = `${zhBookName(b)} ${tail}`, enRef = `${BOOKS[b].en} ${tail}`;
+    mod.drawCard(canvas, {
+      ...o, zh: tx.zh, en: tx.en,
+      ref: lang === "zh" ? zhRef : lang === "en" ? enRef : `${zhRef} · ${enRef}`,
+      ver: [lang !== "en" && tx.zhId && verName(tx.zhId), lang !== "zh" && tx.enId && verName(tx.enId)].filter(Boolean).join(" · "),
+      app: t("share.app"),
+    });
+    canvas.className = o.size;
+    // Made ahead, so the share button can hand it over at once (iPhones only share straight from a tap).
+    file = null;
+    const g = ++gen;
+    mod.toFile(canvas, name).then((f) => g === gen && (file = f)).catch(() => {});
+  };
+  const save = () => {
+    state.settings.share = { ...o, lang: both ? o.lang : state.settings.share?.lang || "both" };
+    persist("settings");
+  };
+  const download = (f) => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(f);
+    a.download = f.name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast(t("share.saved"));
+  };
+  body.onclick = async (e) => {
+    const look = e.target.closest("[data-look]");
+    const opt = e.target.closest(".seg [data-v]");
+    const tog = e.target.closest("[data-sw]");
+    if (look) {
+      o.look = look.dataset.look;
+      $$("[data-look]", body).forEach((x) => x.classList.toggle("on", x === look));
+    } else if (opt) {
+      o[opt.parentElement.dataset.k] = opt.dataset.v;
+      $$("button", opt.parentElement).forEach((x) => x.classList.toggle("on", x === opt));
+    } else if (tog) {
+      o[tog.dataset.sw] = !o[tog.dataset.sw];
+      tog.setAttribute("aria-checked", o[tog.dataset.sw]);
+    } else if (e.target.closest("#sh-go")) {
+      const f = file || (await mod.toFile(canvas, name));
+      if (navigator.canShare?.({ files: [f] })) {
+        try {
+          await navigator.share({ files: [f] });
+        } catch (err) {
+          if (err?.name !== "AbortError") download(f);
+        }
+      } else download(f);
+      return;
+    } else return;
+    save();
+    draw();
+  };
+  draw();
 }
 
 /* ============================================================
@@ -2382,7 +2487,8 @@ function openPrayFocus(id, k, { autoplay = false, order } = {}) {
     <div class="pr-ctl"><div class="pr-tools">
       <button data-act="bm"></button>
       <button class="pr-play" data-act="play"></button>
-      <button data-act="ctx">${PRAY_ICON.book}<span>${t("pray.context")}</span></button></div>
+      <button data-act="ctx">${PRAY_ICON.book}<span>${t("pray.context")}</span></button>
+      <button data-act="img">${IMAGE_ICON}<span>${t("act.image")}</span></button></div>
       <div class="pr-nav"><button data-act="prev"${pos ? "" : " disabled"}>${t("pray.prev")}</button>
       <button class="next" data-act="next">${t(pos === n - 1 ? "pray.done" : "pray.next")}</button></div></div>`,
     { back: { label: prName(p), onClick: () => openPrayTopic(id) } });
@@ -2448,6 +2554,8 @@ function openPrayFocus(id, k, { autoplay = false, order } = {}) {
       drawPlay();
     } else if (act === "ctx") {
       toggleContext(r, body);
+    } else if (act === "img") {
+      openShareImage(r.b, r.c, range(r.to - r.v + 1).map((i) => r.v + i - 1));
     } else if (act === "chapter") {
       showReader();
       go(r.b, r.c, r.v, { flash: true });
@@ -2556,35 +2664,135 @@ function listClicks(body, redraw) {
 
 const LIB_TABS = ["notes", "marks", "bookmarks", "history"];
 
-/** 我的: notes, highlights, bookmarks and history on one page, one segment each. */
+let meQuery = ""; // the search on 我的, kept while moving between pages
+
+/** 我的: notes, highlights, bookmarks and history on one page, one segment each, and a search over them. */
 function openMePage() {
-  const body = openPage("me", t("tab.me"), "");
+  const body = openPage("me", t("tab.me"), `<div class="msearch">${ICON.search}<input id="me-q" type="search" enterkeyhint="search" autocomplete="off"
+      placeholder="${t("me.searchPh")}" aria-label="${t("me.searchPh")}"><button class="x" id="me-qx" aria-label="${t("me.clear")}" hidden>✕</button></div>
+    <div id="lib-list"></div>
+    <div class="lib-dock"><div class="seg full" id="lib-seg">
+      ${LIB_TABS.map((id) => `<button data-tab="${id}">${t("lib." + id)}</button>`).join("")}
+    </div></div>`);
   here = ["me"];
+  const list = $("#lib-list", body), input = $("#me-q", body), x = $("#me-qx", body);
+  input.value = meQuery;
   const draw = () => {
     const cur = LIB_TABS.includes(state.settings.libTab) ? state.settings.libTab : "notes";
+    const q = meQuery.trim();
+    x.hidden = !meQuery;
+    body.classList.toggle("me-searching", !!q);
     // The tabs sit at the bottom, above the navigation, where the thumb reaches them.
-    body.innerHTML = `<div id="lib-list"></div>
-      <div class="lib-dock"><div class="seg full" id="lib-seg">
-        ${LIB_TABS.map((id) => `<button data-tab="${id}" class="${cur === id ? "on" : ""}">${t("lib." + id)}</button>`).join("")}
-      </div></div>`;
-    $("#lib-seg", body).onclick = (e) => {
-      const el = e.target.closest("[data-tab]");
-      if (el) pick(el.dataset.tab);
-    };
-    ({ notes: drawNotes, marks: drawMarks, bookmarks: drawFolders, history: drawHistory })[cur]($("#lib-list", body));
+    $$("#lib-seg [data-tab]", body).forEach((el) => el.classList.toggle("on", !q && el.dataset.tab === cur));
+    list.onclick = list.onsubmit = null;
+    if (q) return drawFound(list, q);
+    ({ notes: drawNotes, marks: drawMarks, bookmarks: drawFolders, history: drawHistory })[cur](list);
   };
   const pick = (id) => {
     state.settings.libTab = id;
     persist("settings");
+    meQuery = input.value = "";
+    draw();
+  };
+  $("#lib-seg", body).onclick = (e) => {
+    const el = e.target.closest("[data-tab]");
+    if (el) pick(el.dataset.tab);
+  };
+  let timer;
+  input.oninput = () => {
+    meQuery = input.value;
+    clearTimeout(timer);
+    timer = setTimeout(draw, 160);
+  };
+  input.onkeydown = (e) => e.key === "Enter" && input.blur();
+  x.onclick = (e) => {
+    e.stopPropagation();
+    meQuery = input.value = "";
     draw();
   };
   listClicks(body, draw);
   onSwipe(body, (dir) => {
-    if (view !== "me") return;
+    if (view !== "me" || meQuery.trim()) return;
     const i = LIB_TABS.indexOf(state.settings.libTab || "notes") + dir;
     if (i >= 0 && i < LIB_TABS.length) pick(LIB_TABS[i]);
   });
   draw();
+}
+
+/** Search results on 我的: notes, marks, prayer notes and folders that have every word. */
+async function drawFound(list, q) {
+  const terms = searchTerms(q);
+  const re = termsRegex(terms);
+  if (!re) return (list.innerHTML = "");
+  const gen = pageGen, query = meQuery;
+  const has = (...texts) => {
+    const all = texts.filter(Boolean).join("\n").toLowerCase();
+    return terms.every((w) => all.includes(w.toLowerCase()));
+  };
+  const hl = (s) => highlightHTML(s, re);
+  const refs = (b, c, v) => `${refText(b, c, v)} ${otherRef(b, c, v)}`;
+  const notes = [], marks = [], prays = [], folders = [];
+  for (const [k, n] of Object.entries(state.notes)) {
+    const { b, c, v } = parseKey(k);
+    if (has(n.text, refs(b, c, v))) notes.push({ t: n.t, html: `<button class="main" data-open="${k}" style="text-align:left">
+      <div class="ref">${hl(refText(b, c, v))} <span class="hint">· ${fmtDate(n.t)}</span></div><div class="sub note">${hl(n.text)}</div></button>` });
+  }
+  for (const [g, n] of Object.entries(state.rnotes)) {
+    const first = groupPieces(g)[0];
+    if (!first) continue;
+    const quote = groupQuote(g);
+    if (has(n.text, quote, refs(first.b, first.c, first.v))) notes.push({ t: n.t, html: `<button class="main" data-open="${vkey(first.b, first.c, first.v)}" style="text-align:left">
+      <div class="ref">${hl(refText(first.b, first.c, first.v))} <span class="hint">· ${fmtDate(n.t)}</span></div>
+      <div class="sub quote">${hl(quote)}</div><div class="sub note">${hl(n.text)}</div></button>` });
+  }
+  for (const [key, n] of Object.entries(state.pray.notes)) {
+    const [id, item] = key.split("|");
+    const p = prayTopic(id);
+    if (!p || !has(n.text, prName(p), prOther(p), itemRef(item), itemOtherRef(item))) continue;
+    prays.push({ t: n.t, html: `<button class="main" data-pray="${esc(id)}|-1|${item}" style="text-align:left">
+      <div class="ref"><span class="h-pray">${PRAY_NAV_ICON}</span>${hl(prName(p))} · ${hl(itemRef(item))}${n.done ? ` <span class="m-tag">✓ ${t("pray.answered")}</span>` : ""}</div>
+      <div class="sub note">${hl(n.text)}</div></button>` });
+  }
+  for (const f of state.folders) {
+    if (has(folderName(f))) folders.push({ t: 0, html: `<button class="main" data-folder="${f.id}" style="text-align:left"><div class="ref">${hl(folderName(f))}</div>
+      <div class="sub">${t("fav.count", { n: f.items.length })}</div></button><span class="fav-go">${ICON.chevron}</span>` });
+  }
+  const dot = (m) => `<span class="dot" style="${m.hl ? `background:var(--hl-${m.hl})` : `border:2px solid var(--ul-${m.ul})`}"></span>`;
+  const groups = new Map();
+  for (const r of Object.values(state.ranges)) if ((r.hl || r.ul) && !groups.has(r.g)) groups.set(r.g, r);
+  for (const [g, r] of groups) {
+    const quote = groupQuote(g);
+    if (has(quote, refs(r.b, r.c, r.v))) marks.push({ t: r.t, html: `${dot(r)}<button class="main" data-open="${vkey(r.b, r.c, r.v)}" style="text-align:left">
+      <div class="ref">${hl(refText(r.b, r.c, r.v))}</div><div class="sub quote">${hl(quote)}</div></button>` });
+  }
+  // Whole verses marked: their words come from the Bible text.
+  const zhId = state.settings.zh, enId = englishVersion();
+  for (const [k, m] of Object.entries(state.marks)) {
+    if (!m.hl && !m.ul) continue;
+    const { b, c, v } = parseKey(k);
+    const [zc, ec] = await Promise.all([zhId ? getChapter(zhId, b, c).catch(() => null) : null, enId ? getChapter(enId, b, c).catch(() => null) : null]);
+    if (gen !== pageGen || query !== meQuery) return;
+    const zh = stripNotes(zc?.[v - 1] || ""), en = ec?.[v - 1] || "";
+    if (!has(zh, en, refs(b, c, v))) continue;
+    // Show the language the words were found in
+    let text = !zh || (!has(zh, refs(b, c, v)) && has(en, refs(b, c, v))) ? en : zh;
+    // A long verse starts a little before the first word found, so it shows in the two lines
+    re.lastIndex = 0;
+    const at = re.exec(text)?.index ?? 0;
+    const lead = hasCjk(text) ? 16 : 40;
+    if (at > lead + 8) text = "…" + text.slice(at - lead).replace(/^\S*\s/, (w) => (hasCjk(text) ? w : ""));
+    marks.push({ t: m.t || 0, html: `${dot(m)}<button class="main" data-open="${k}" style="text-align:left">
+      <div class="ref">${hl(refText(b, c, v))}</div><div class="sub">${hl(text)}</div></button>` });
+  }
+  if (gen !== pageGen || query !== meQuery) return;
+  const section = (key, items) => (items.length ? `<div class="day">${t(key)} · ${items.length}</div>
+    <ul class="list">${items.sort((a, z) => z.t - a.t).map((i) => `<li><div class="row">${i.html}</div></li>`).join("")}</ul>` : "");
+  const html = section("lib.notes", notes) + section("lib.marks", marks) + section("me.prayNotes", prays) + section("lib.bookmarks", folders);
+  list.innerHTML = html || emptyState(t("me.none", { q: esc(q) }));
+  list.onclick = (e) => {
+    const fo = e.target.closest("[data-folder]");
+    if (fo) openFolder(fo.dataset.folder);
+  };
 }
 
 /**
@@ -2877,7 +3085,7 @@ function sortable(list, onEnd) {
 function drawFolders(list) {
   const row = (f) => `<li data-id="${f.id}"><div class="row fav-row">
       ${f.id === "inbox" ? `<span class="fav-ic">${ICON.inbox}</span>` : `<span class="drag" aria-label="${t("fav.drag")}">${ICON.drag}</span>`}
-      <button class="main" data-folder="${f.id}"><div class="ref">${esc(folderName(f))}</div>
+      <button class="main" data-folder="${f.id}" style="text-align:left"><div class="ref">${esc(folderName(f))}</div>
         <div class="sub">${t("fav.count", { n: f.items.length })}</div></button>
       ${f.id === "inbox" ? "" : `<button class="del" data-fedit="${f.id}" aria-label="${t("fav.edit")}">${ICON.more}</button>`}
       <span class="fav-go">${ICON.chevron}</span></div></li>`;

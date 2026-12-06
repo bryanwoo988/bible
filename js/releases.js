@@ -3,6 +3,23 @@
 // once, and Settings → "What's new" lists them all (whatsnew.js).
 export const RELEASES = [
   {
+    v: "1.17.0", date: "2026-12-06",
+    notes: {
+      zh: [
+        "新功能：把经文做成图片分享。选取经文后按「图片」（在祷告页的经文下方也有），有 6 种背景、3 种尺寸（正方形、直式、横式），可选中英或只有一种语言、宋体或黑体，也可以关掉大引号和底部的「圣经 App」字样，然后直接分享或保存",
+        "新功能：「我的」页最上面可以搜索，一次找出符合的笔记、画线、祷告小记和收藏夹，找到的字会标出来，点一下就打开",
+      ],
+      zht: [
+        "新功能：把經文做成圖片分享。選取經文後按「圖片」（在禱告頁的經文下方也有），有 6 種背景、3 種尺寸（正方形、直式、橫式），可選中英或只有一種語言、宋體或黑體，也可以關掉大引號和底部的「聖經 App」字樣，然後直接分享或儲存",
+        "新功能：「我的」頁最上面可以搜尋，一次找出符合的筆記、畫線、禱告小記和收藏夾，找到的字會標出來，點一下就打開",
+      ],
+      en: [
+        "New: share a verse as a picture. Select verses and tap “Image” (it's also under the passage on the prayer pages). Pick one of 6 backgrounds, 3 sizes (square, tall, wide), both languages or one, a serif or sans font, and turn the big quote mark or the “Bible App” line off, then share or save it",
+        "New: search at the top of the Mine page finds your notes, highlights, prayer notes and folders at once, with the words marked; tap one to open it",
+      ],
+    },
+  },
+  {
     v: "1.16.2", date: "2026-12-06",
     notes: {
       zh: [
