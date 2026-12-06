@@ -100,14 +100,30 @@ const check = (ok, msg) => { console.log((ok ? "ok   " : "FAIL ") + msg); if (!o
     await p.evaluate(() => window.scrollTo(0, 0));
     await shot("t4-topic.png");
 
-    // Drag the second passage above the first
+    // Drag the second passage above the first, with a finger held on the handle as on a phone
     const h = await p.$$("#pr-mine .drag");
     const b1 = await h[1].boundingBox(), b0 = await h[0].boundingBox();
-    await p.mouse.move(b1.x + b1.width / 2, b1.y + b1.height / 2);
-    await p.mouse.down();
-    await p.mouse.move(b0.x + b0.width / 2, b0.y - 10, { steps: 10 });
-    await p.mouse.up();
+    // (Chromium has no iOS long-press selection, so check what stops it there.)
+    const guard = await p.evaluate(() => {
+      const d = document.querySelector("#pr-mine .drag");
+      const ev = new TouchEvent("touchstart", { bubbles: true, cancelable: true, touches: [] });
+      d.dispatchEvent(ev);
+      const cs = getComputedStyle(d);
+      return ev.defaultPrevented && cs.webkitUserSelect === "none" && cs.touchAction === "none";
+    });
+    check(guard, "the handle cancels iOS touch selection (touchstart, user-select, touch-action)");
+    const cdp = await ctx.newCDPSession(p);
+    const touch = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+    const x = b1.x + b1.width / 2;
+    const y = b1.y + b1.height / 2;
+    await touch("touchStart", x, y);
+    await p.waitForTimeout(700); // held, as a long press
+    check(!(await p.evaluate(() => String(getSelection()))), "holding the handle selects no text");
+    const to = b0.y - 10;
+    for (let i = 1; i <= 12; i++) await touch("touchMove", x, y + ((to - y) * i) / 12);
+    await touch("touchEnd");
     await p.waitForTimeout(300);
+    check(!(await p.evaluate(() => String(getSelection()))) && !(await p.isVisible("#actionbar")), "no text selected after the drag");
     st = await pray();
     check(st.topics[0].items.join() === "58.5.15,18.121.1-2", "dragging reorders: " + st.topics[0].items.join());
 

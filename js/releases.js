@@ -3,6 +3,14 @@
 // once, and Settings → "What's new" lists them all (whatsnew.js).
 export const RELEASES = [
   {
+    v: "1.13.2", date: "2026-12-06",
+    notes: {
+      zh: ["修正：在 iPhone 上按住 ≡ 拖动经文或文件夹时，不会再变成选取文字（整页变蓝）；≡ 也更容易按到"],
+      zht: ["修正：在 iPhone 上按住 ≡ 拖動經文或資料夾時，不會再變成選取文字（整頁變藍）；≡ 也更容易按到"],
+      en: ["Fixed: on iPhone, holding ≡ to drag a passage or folder no longer starts selecting text (the page turning blue); ≡ is also easier to grab"],
+    },
+  },
+  {
     v: "1.13.1", date: "2026-12-06",
     notes: {
       zh: ["删除收藏文件夹后也能在 3 秒内按「撤销」，文件夹和里面的经文都会回到原来的位置"],

@@ -2739,10 +2739,17 @@ function openFolderEdit(f, after) {
 
 /** Drag rows by their handle to reorder them; onEnd gets the new order of data-id. */
 function sortable(list, onEnd) {
+  // iOS starts its own text selection on a held finger, whatever pointerdown does:
+  // only a non-passive touchstart on the handle stops that.
+  list.addEventListener("touchstart", (e) => {
+    if (e.target.closest(".drag")) e.preventDefault();
+  }, { passive: false });
   list.addEventListener("pointerdown", (e) => {
     const handle = e.target.closest(".drag");
     if (!handle || !list.contains(handle)) return;
     e.preventDefault();
+    getSelection().removeAllRanges();
+    document.body.classList.add("sorting");
     const li = handle.closest("[data-id]");
     const start = e.clientY;
     const top0 = li.offsetTop;
@@ -2762,6 +2769,7 @@ function sortable(list, onEnd) {
       handle.removeEventListener("pointerup", up);
       handle.removeEventListener("pointercancel", up);
       li.classList.remove("dragging");
+      document.body.classList.remove("sorting");
       li.style.transform = "";
       onEnd([...list.children].map((x) => x.dataset.id));
     };

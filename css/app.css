@@ -881,6 +881,9 @@ body.text-en .pr-focus .pr-e { margin-top: 0; font-size: calc(var(--fs) + 2px); 
 .fav-ic svg { width: 20px; height: 20px; color: var(--accent); }
 .fav-ic { width: 32px; }
 .drag { width: 32px; height: 40px; touch-action: none; cursor: grab; }
+/* A held finger on ≡ drags; it must never select text or open the iOS menu. */
+.drag, .drag * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+body.sorting, body.sorting * { -webkit-user-select: none !important; user-select: none !important; }
 .drag svg, .fav-go svg { width: 18px; height: 18px; }
 .fav-go { margin-left: -6px; }
 .fav-sort li { background: var(--bg); position: relative; }
@@ -949,7 +952,7 @@ body.selecting .pr-ctl { visibility: hidden; }
 .pr-new > button svg { width: 20px; height: 20px; }
 .pr-new .fav-form { flex-direction: column; align-items: stretch; margin: 10px; }
 .pr-new:has(.fav-form) { grid-column: 1 / 3; }
-.pr-ref .drag { width: 26px; height: 22px; margin: -2px 2px 0 -6px; display: inline-grid; vertical-align: middle; }
+.pr-ref .drag { width: 36px; height: 36px; margin: -9px -3px -9px -11px; display: inline-grid; vertical-align: middle; }
 .pr-ref:has(.drag) { justify-content: flex-start; }
 .pr-ref:has(.drag) > :last-child { margin-left: auto; }
 .pr-foot { align-items: center; gap: 4px; }
