@@ -3,6 +3,14 @@
 // once, and Settings → "What's new" lists them all (whatsnew.js).
 export const RELEASES = [
   {
+    v: "1.15.1", date: "2026-12-06",
+    notes: {
+      zh: ["祷告主题的排序按钮变美了：小圆角按钮，图标和文字靠在一起；左边显示目前有几段经文；筛选按钮在小屏幕上也排得下"],
+      zht: ["禱告主題的排序按鈕變美了：小圓角按鈕，圖示和文字靠在一起；左邊顯示目前有幾段經文；篩選按鈕在小螢幕上也排得下"],
+      en: ["A neater sort button on prayer topics: a small rounded button with its icon next to the text, the number of passages shown on the left, and the filter buttons fit on smaller screens"],
+    },
+  },
+  {
     v: "1.15.0", date: "2026-12-06",
     notes: {
       zh: [

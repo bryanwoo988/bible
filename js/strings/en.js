@@ -283,4 +283,5 @@ export default {
   "pray.s.noteOld": "Notes: oldest first",
   "pray.s.addNew": "Added: newest first",
   "pray.s.addOld": "Added: oldest first",
+  "pray.f.count": "{n} passages",
 };
