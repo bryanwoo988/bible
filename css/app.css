@@ -778,6 +778,20 @@ body.page-open.playing .page { padding-bottom: calc(var(--nav-h) + var(--safe-b)
 .pr-card .pr-t { font-size: 18px; font-weight: 600; color: var(--text); }
 .pr-card .pr-s { font-size: 13px; color: var(--muted); }
 .pr-card .pr-n { margin-top: auto; padding-top: 4px; font-size: 12px; color: var(--accent); }
+/* Filter chips and sort on a prayer topic */
+.pr-filter { margin: -4px 0 10px; }
+.pr-filter[hidden] { display: none; }
+.pr-chips { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 0 16px; scrollbar-width: none; }
+.pr-chips::-webkit-scrollbar { display: none; }
+.chip { flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--text-2); font-size: 14px; white-space: nowrap; }
+.chip .n { color: var(--muted); font-size: 12px; }
+.chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.chip.on .n { color: rgba(255,255,255,.75); }
+.pr-sort { display: flex; align-items: center; gap: 4px; width: fit-content; margin: 8px 0 0 auto; padding: 4px 0; color: var(--muted); font-size: 14px; }
+.pr-sort.on { color: var(--accent); font-weight: 600; }
+.pr-sort svg { width: 15px; height: 15px; }
+.pr-sort select { appearance: none; -webkit-appearance: none; border: 0; background: none; color: inherit; font: inherit; padding: 0; text-align: right; }
 .pr-start {
   display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
   background: var(--accent); color: #fff; border-radius: 12px; padding: 13px; font-size: 16px; font-weight: 600; margin: 4px 0 16px;
@@ -881,6 +895,9 @@ body.text-en .pr-focus .pr-e { margin-top: 0; font-size: calc(var(--fs) + 2px); 
 .fav-ic svg { width: 20px; height: 20px; color: var(--accent); }
 .fav-ic { width: 32px; }
 .drag { width: 32px; height: 40px; touch-action: none; cursor: grab; }
+/* A held finger on ≡ drags; it must never select text or open the iOS menu. */
+.drag, .drag * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+body.sorting, body.sorting * { -webkit-user-select: none !important; user-select: none !important; }
 .drag svg, .fav-go svg { width: 18px; height: 18px; }
 .fav-go { margin-left: -6px; }
 .fav-sort li { background: var(--bg); position: relative; }
@@ -949,7 +966,7 @@ body.selecting .pr-ctl { visibility: hidden; }
 .pr-new > button svg { width: 20px; height: 20px; }
 .pr-new .fav-form { flex-direction: column; align-items: stretch; margin: 10px; }
 .pr-new:has(.fav-form) { grid-column: 1 / 3; }
-.pr-ref .drag { width: 26px; height: 22px; margin: -2px 2px 0 -6px; display: inline-grid; vertical-align: middle; }
+.pr-ref .drag { width: 36px; height: 36px; margin: -9px -3px -9px -11px; display: inline-grid; vertical-align: middle; }
 .pr-ref:has(.drag) { justify-content: flex-start; }
 .pr-ref:has(.drag) > :last-child { margin-left: auto; }
 .pr-foot { align-items: center; gap: 4px; }

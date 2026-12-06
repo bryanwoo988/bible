@@ -3,6 +3,39 @@
 // once, and Settings → "What's new" lists them all (whatsnew.js).
 export const RELEASES = [
   {
+    v: "1.14.0", date: "2026-12-06",
+    notes: {
+      zh: [
+        "祷告主题多了筛选：全部、有小记、没小记、已蒙应允，每个都显示有几段",
+        "也可以按小记的日期排序（新到旧、旧到新），没写小记的经文排在后面；选「原本顺序」就恢复原样",
+      ],
+      zht: [
+        "禱告主題多了篩選：全部、有小記、沒小記、已蒙應允，每個都顯示有幾段",
+        "也可以按小記的日期排序（新到舊、舊到新），沒寫小記的經文排在後面；選「原本順序」就恢復原樣",
+      ],
+      en: [
+        "Filter a prayer topic: All, With notes, No notes or Answered, each with how many passages it has",
+        "Sort by side-note date (newest or oldest first); passages without a note come last. Pick “Original order” to go back",
+      ],
+    },
+  },
+  {
+    v: "1.13.2", date: "2026-12-06",
+    notes: {
+      zh: ["修正：在 iPhone 上按住 ≡ 拖动经文或文件夹时，不会再变成选取文字（整页变蓝）；≡ 也更容易按到"],
+      zht: ["修正：在 iPhone 上按住 ≡ 拖動經文或資料夾時，不會再變成選取文字（整頁變藍）；≡ 也更容易按到"],
+      en: ["Fixed: on iPhone, holding ≡ to drag a passage or folder no longer starts selecting text (the page turning blue); ≡ is also easier to grab"],
+    },
+  },
+  {
+    v: "1.13.1", date: "2026-12-06",
+    notes: {
+      zh: ["删除收藏文件夹后也能在 3 秒内按「撤销」，文件夹和里面的经文都会回到原来的位置"],
+      zht: ["刪除收藏資料夾後也能在 3 秒內按「撤銷」，資料夾和裡面的經文都會回到原來的位置"],
+      en: ["Deleting a saved folder can be undone too: tap “Undo” within 3 seconds and the folder comes back where it was, with its passages"],
+    },
+  },
+  {
     v: "1.13.0", date: "2026-12-06",
     notes: {
       zh: [
