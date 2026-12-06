@@ -447,7 +447,9 @@ textarea.note-input:focus { border-color: var(--accent); }
 .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; font-size: 14px; color: var(--text-2); }
 .field input, .field select { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); font-size: 16px; color: var(--text); }
 
-/* Toast */
+/* Toast (with 撤销, the toast takes taps) */
+.toast.has-act { pointer-events: auto; display: flex; align-items: center; gap: 14px; text-align: left; padding: 6px 6px 6px 16px; }
+.toast button { flex: none; background: none; border: 0; border-left: 1px solid color-mix(in srgb, var(--bg) 30%, transparent); color: var(--bg); font: inherit; font-weight: 600; padding: 8px 10px; }
 .toast {
   position: fixed; z-index: 60; pointer-events: none; left: 50%; bottom: calc(90px + var(--safe-b)); transform: translateX(-50%);
   background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-size: 14px;

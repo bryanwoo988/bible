@@ -102,16 +102,27 @@ const check = (ok, msg) => { console.log((ok ? "ok   " : "FAIL ") + msg); if (!o
     await p.click('[data-sel-act="delete"]');
     f = await folders();
     check(!f[0].items.length && f[1].items.length === 3, "deleted from this folder only");
+    check((await p.textContent("#toast")).startsWith("已删除 1 段"), "the toast says so, with 撤销");
+    await shot("s4-undo.png");
+    await p.click("#toast button");
+    f = await folders();
+    check(f[0].items.join() === "39.6.10-13" && (await p.$('#fav-items li[data-id="39.6.10-13"]')), "撤销 puts it back");
 
-    // ✕ on one passage asks first, then the reader's ribbon goes too
+    // ✕ on one passage: 撤销 for 3 seconds, then it's gone; the reader's ribbon goes too
     await p.click("#page-back");
     await p.click('[data-folder="f1"]');
-    let asked = "";
-    p.removeAllListeners("dialog");
-    p.on("dialog", (d) => { asked = d.message(); d.accept(); });
-    for (const k of ["39.6.10-13", "42.3.16", "39.6.9"]) await p.click(`[data-rm="${k}"]`);
-    check(asked === "从这个文件夹删除 马太福音 6:9？", "✕ asks first: " + asked);
-    check(!(await folders())[1].items.length, "removed");
+    await p.click('[data-rm="39.6.9"]');
+    check(!(await folders())[1].items.includes("39.6.9") && await p.isVisible("#toast button"), "✕ removes it at once, with 撤销");
+    await p.click("#toast button");
+    check((await folders())[1].items.includes("39.6.9") && (await p.$('[data-rm="39.6.9"]')), "撤销 brings it back");
+    await p.click('[data-rm="39.6.9"]');
+    await p.waitForTimeout(3200);
+    check(!(await p.isVisible("#toast")), "the 撤销 toast goes after 3 seconds");
+    for (const k of ["39.6.10-13", "42.3.16"]) await p.click(`[data-rm="${k}"]`);
+    await p.click("#page-back");
+    await p.click('[data-folder="inbox"]');
+    await p.click('[data-rm="39.6.10-13"]');
+    check(!(await folders())[1].items.length && !(await folders())[0].items.length, "removed");
     await p.click('[data-nav="bible"]');
     await p.waitForTimeout(300);
     check(await p.$('.v[data-v="10"]') && !(await p.$('.v[data-v="10"] .bm-ribbon')) && !(await p.$('.v[data-v="9"] .bm-ribbon')), "the reader no longer shows the ribbon");

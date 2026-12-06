@@ -46,6 +46,7 @@ python3 -m http.server 8765
 `node test/pray-topics.js` checks your own prayer topics, adding passages from the Bible, and side notes.
 
 `node test/folders.js` checks 收藏: saving into folders, creating, renaming, reordering and deleting them, and old bookmarks moving to 未分类.
+`node test/undo.js` checks that deleting a note, a highlight or a saved passage offers 撤销 for 3 seconds.
 `node test/folder-select.js` checks 选择 in a folder: select all, move, copy, merge into one passage and delete.
 
 After editing `js/strings/zhs.js` or `js/intro.js`, regenerate the 繁體 files (needs `pip install opencc-python-reimplemented`):

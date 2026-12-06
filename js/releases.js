@@ -3,6 +3,23 @@
 // once, and Settings → "What's new" lists them all (whatsnew.js).
 export const RELEASES = [
   {
+    v: "1.13.0", date: "2026-12-06",
+    notes: {
+      zh: [
+        "删除笔记、画线或收藏的经文后，下面会出现「撤销」3 秒，按一下就全部恢复，不用再先确认",
+        "适用于读经页、祷告页、「我的」里的笔记和画线、收藏文件夹（✕、批量删除、移到、合并），以及祷告主题里你加的经文和小记",
+      ],
+      zht: [
+        "刪除筆記、畫線或收藏的經文後，下面會出現「撤銷」3 秒，按一下就全部恢復，不用再先確認",
+        "適用於讀經頁、禱告頁、「我的」裡的筆記和畫線、收藏資料夾（✕、批次刪除、移到、合併），以及禱告主題裡你加的經文和小記",
+      ],
+      en: [
+        "After you delete a note, a highlight or a saved passage, “Undo” shows for 3 seconds; tap it to put everything back. No more “Are you sure?” first",
+        "Works in the Bible, on prayer pages, in Mine → Notes and Highlights, in saved folders (✕, delete, move, merge), and for passages and side notes you added to prayer topics",
+      ],
+    },
+  },
+  {
     v: "1.12.1", date: "2026-12-06",
     notes: {
       zh: [
