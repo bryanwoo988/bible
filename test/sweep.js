@@ -157,7 +157,8 @@ const check = (ok, msg) => { if (!ok) { console.log("FAIL " + msg); failed++; } 
       await p.waitForSelector(".wn-ok", { timeout: 5000 }).catch(() => {});
       const wn = await p.evaluate(() => document.body.innerText);
       // (the shared whatsnew.js shows the newest 5)
-      check(/1\.15\.1/.test(wn) && /1\.13\.1/.test(wn), `${ui} what's new lists the newest versions`);
+      const vers = [...require("fs").readFileSync(path.join(root, "js/releases.js"), "utf8").matchAll(/v: "([\d.]+)"/g)].map((m) => m[1]);
+      check(vers.slice(0, 5).every((v) => wn.includes("v" + v)), `${ui} what's new lists the newest versions`);
       const bad = wn.match(/\bundefined\b|\bNaN\b|\{[a-z]+\}/g);
       check(!bad, `${ui} what's new: odd text ${JSON.stringify(bad)}`);
       if (shots) await p.screenshot({ path: path.join(shots, `whatsnew-${ui}.png`) });
