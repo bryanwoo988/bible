@@ -281,4 +281,6 @@ export default {
   "pray.s.order": "原本顺序",
   "pray.s.noteNew": "小记：新到旧",
   "pray.s.noteOld": "小记：旧到新",
+  "pray.s.addNew": "加入：新到旧",
+  "pray.s.addOld": "加入：旧到新",
 };

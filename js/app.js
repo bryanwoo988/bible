@@ -1277,6 +1277,7 @@ function undoToast(msg, snap, redraw) {
         else state.pray.extra[id] = items;
       }
       putBackDict(state.pray.notes, pray.notes);
+      putBackDict(state.pray.added, pray.added || {});
       persist(...UNDO_KEYS);
       savedSet = null;
       if (rendered) $$(".v[data-v]", chapterEl).forEach((el) => rerenderVerse(Number(el.dataset.v)));
@@ -2147,6 +2148,7 @@ function openTopicEdit(id) {
     if (!e.target.closest("[data-del-topic]") || !confirm(t("pray.deleteConfirm", { name: u.name }))) return;
     state.pray.topics = state.pray.topics.filter((x) => x !== u);
     for (const k of Object.keys(state.pray.notes)) if (k.startsWith(id + "|")) delete state.pray.notes[k];
+    for (const k of Object.keys(state.pray.added)) if (k.startsWith(id + "|")) delete state.pray.added[k];
     persistPray();
     closeSheet();
     openPrayPage();
@@ -2207,7 +2209,36 @@ function editSideNote(el) {
 /* Which passages a topic shows, and in what order (kept while the app is open). */
 const prayView = { show: "all", sort: "order" };
 const PRAY_SHOWS = ["all", "notes", "nonotes", "answered"];
-const PRAY_SORTS = ["order", "noteNew", "noteOld"];
+const PRAY_SORTS = ["order", "addNew", "addOld", "noteNew", "noteOld"];
+const prayTests = (id) => {
+  const note = (r) => state.pray.notes[snKey(id, r)];
+  return { all: () => true, notes: (r) => note(r), nonotes: (r) => !note(r), answered: (r) => note(r)?.done };
+};
+/** When a passage was put in a topic (0: it came with the topic, or before times were kept). */
+const addedAt = (id, r) => state.pray.added[snKey(id, r)] || 0;
+function markAdded(id, items) {
+  for (const k of items) state.pray.added[`${id}|${k}`] = Date.now();
+}
+/** The passages of a topic (their numbers) as the filter and sort show them; 逐段默念 follows it.
+ *  Topics under 3 passages have no filter. */
+function prayOrder(id) {
+  const vs = prayTopic(id)?.vs || [];
+  const all = vs.map((r, k) => k);
+  if (vs.length < 3) return all;
+  let ks = all.filter((k) => prayTests(id)[prayView.show](vs[k]));
+  const sort = prayView.sort;
+  if (sort === "noteNew" || sort === "noteOld") {
+    // Passages without a 小记 go last, in their own order.
+    const when = (k) => state.pray.notes[snKey(id, vs[k])]?.t;
+    const dir = sort === "noteNew" ? -1 : 1;
+    ks = ks.sort((a, z) => (when(a) && when(z) ? dir * (when(a) - when(z)) : when(a) ? -1 : when(z) ? 1 : a - z));
+  } else if (sort === "addNew" || sort === "addOld") {
+    // The topic's own passages count as the oldest.
+    const dir = sort === "addNew" ? -1 : 1;
+    ks = ks.sort((a, z) => dir * (addedAt(id, vs[a]) - addedAt(id, vs[z])) || a - z);
+  }
+  return ks;
+}
 
 function openPrayTopic(id) {
   const p = prayTopic(id);
@@ -2224,7 +2255,7 @@ function openPrayTopic(id) {
   $("#topic-more")?.addEventListener("click", () => openTopicEdit(id));
   const card = (r, k, html, fixed) => `<div class="pr-v" role="button" tabindex="0" data-k="${k}"${r.mine ? ` data-id="${rKey(r)}"` : ""}>
       <div class="pr-ref">${r.mine && !fixed ? `<span class="drag" aria-label="${t("fav.drag")}">${ICON.drag}</span>` : ""}${prRefs(r)}</div>${html}
-      <div class="pr-foot">${r.mine ? `<span class="pr-tag">${t("pray.mineTag")}</span><button class="pr-rm" data-rm="${k}" aria-label="${t("pray.remove")}">${ICON.trash}</button>` : ""}
+      <div class="pr-foot">${r.mine ? `<span class="pr-tag">${t("pray.mineTag")}${addedAt(id, r) ? " · " + shortDay(addedAt(id, r)) : ""}</span><button class="pr-rm" data-rm="${k}" aria-label="${t("pray.remove")}">${ICON.trash}</button>` : ""}
         <button class="pr-save${isSaved(rKey(r)) ? " on" : ""}" data-save="${k}" aria-label="${t("act.bookmark")}">${PRAY_ICON.bookmark}</button></div>
       <div class="pr-sn" data-sn="${snKey(id, r)}">${snHTML(snKey(id, r))}</div></div>`;
   let cur = p;
@@ -2234,9 +2265,8 @@ function openPrayTopic(id) {
     const rows = await Promise.all(cur.vs.map((r) => passageData(r).then((d) => d.html, loadErrorHTML)));
     if (gen !== pageGen) return;
     $(".pr-start", body).hidden = !cur.vs.length;
-    // Filter and sort by 小记; the cards keep their own number (data-k) for taps.
-    const note = (r) => state.pray.notes[snKey(id, r)];
-    const test = { all: () => true, notes: (r) => note(r), nonotes: (r) => !note(r), answered: (r) => note(r)?.done };
+    // Filter and sort; the cards keep their own number (data-k) for taps.
+    const test = prayTests(id);
     const fb = $("#pr-filter", body);
     fb.hidden = cur.vs.length < 3;
     fb.innerHTML = `<div class="pr-chips">${PRAY_SHOWS.map((f) => `<button class="chip${prayView.show === f ? " on" : ""}" data-show="${f}">${t("pray.f." + f)}<span class="n">${cur.vs.filter(test[f]).length}</span></button>`).join("")}</div>
@@ -2247,20 +2277,13 @@ function openPrayTopic(id) {
       fill();
     };
     const plain = prayView.show === "all" && prayView.sort === "order";
-    if (!plain || fb.hidden) {
-      let ks = cur.vs.map((r, k) => k).filter((k) => fb.hidden || test[prayView.show](cur.vs[k]));
-      if (prayView.sort !== "order" && !fb.hidden) {
-        // Passages without a 小记 go last, in their own order.
-        const when = (k) => note(cur.vs[k])?.t;
-        const dir = prayView.sort === "noteNew" ? -1 : 1;
-        ks = ks.sort((a, z) => (when(a) && when(z) ? dir * (when(a) - when(z)) : when(a) ? -1 : when(z) ? 1 : a - z));
-      }
-      if (!fb.hidden) {
-        $("#pr-list", body).innerHTML = ks.map((k) => card(cur.vs[k], k, rows[k], true)).join("")
-          || `<div class="empty-state">${t("pray.f.none")}</div>`;
-        $("#pr-mine", body).innerHTML = "";
-        return;
-      }
+    const ks = prayOrder(id);
+    $(".pr-start", body).hidden = !ks.length;
+    if (!plain && !fb.hidden) {
+      $("#pr-list", body).innerHTML = ks.map((k) => card(cur.vs[k], k, rows[k], true)).join("")
+        || `<div class="empty-state">${t("pray.f.none")}</div>`;
+      $("#pr-mine", body).innerHTML = "";
+      return;
     }
     const own = cur.vs.filter((r) => !r.mine).length;
     $("#pr-list", body).innerHTML = cur.vs.slice(0, own).map((r, k) => card(r, k, rows[k])).join("")
@@ -2295,6 +2318,7 @@ function openPrayTopic(id) {
       const items = topicItems(id);
       items.splice(items.indexOf(rKey(r)), 1);
       delete state.pray.notes[key];
+      delete state.pray.added[key];
       persistPray();
       fill();
       return undoToast(t("fav.removed", { ref: itemRef(rKey(r)) }), snap, fill);
@@ -2307,6 +2331,10 @@ function openPrayTopic(id) {
         if (rendered) render({ scrollTo: topVisibleVerse() || activeTab().v });
       });
     }
+    if (e.target.closest(".pr-start")) {
+      const ks = prayOrder(id);
+      return ks.length && openPrayFocus(id, ks[0]);
+    }
     const el = e.target.closest("[data-k]");
     if (el && !e.target.closest("form")) openPrayFocus(id, Number(el.dataset.k));
   };
@@ -2317,6 +2345,7 @@ function openPrayTopic(id) {
     if (!k) return toast(t("fav.badRef"));
     if (cur.vs.some((r) => rKey(r) === k)) return toast(t("pray.already"));
     topicItems(id).push(k);
+    markAdded(id, [k]);
     persistPray();
     input.value = "";
     toast(t("fav.added", { ref: itemRef(k) }));
@@ -2326,13 +2355,18 @@ function openPrayTopic(id) {
 }
 
 /** One passage at a time, large, with read-aloud, bookmark and a link to its chapter. */
-function openPrayFocus(id, k, { autoplay = false } = {}) {
+function openPrayFocus(id, k, { autoplay = false, order } = {}) {
   const p = prayTopic(id);
   const r = p.vs[k];
-  const n = p.vs.length;
+  // The passages in the order the topic page shows them (filtered and sorted); a
+  // passage outside it (opened from 历史 or 笔记) walks the whole topic instead.
+  if (!order) order = prayOrder(id);
+  if (!order.includes(k)) order = p.vs.map((_, j) => j);
+  const pos = order.indexOf(k);
+  const n = order.length;
   const item = itemKey(r.b, r.c, r.v, r.to);
-  const body = openPage("pray", `${k + 1} / ${n}`, `<div class="pr-focus">
-      ${n > 1 ? `<div class="pr-prog">${p.vs.map((_, j) => `<i class="${j === k ? "on" : ""}"></i>`).join("")}</div>` : ""}
+  const body = openPage("pray", `${pos + 1} / ${n}`, `<div class="pr-focus">
+      ${n > 1 ? `<div class="pr-prog">${order.map((j) => `<i class="${j === k ? "on" : ""}"></i>`).join("")}</div>` : ""}
       <div class="pr-ref">${prRefs(r)}</div>
       <div id="pr-before" class="pr-ctx"></div><div id="pr-text"></div>
       <div class="pr-sn pr-sn-focus" data-sn="${snKey(id, r)}">${snHTML(snKey(id, r))}</div>
@@ -2342,8 +2376,8 @@ function openPrayFocus(id, k, { autoplay = false } = {}) {
       <button data-act="bm"></button>
       <button class="pr-play" data-act="play"></button>
       <button data-act="ctx">${PRAY_ICON.book}<span>${t("pray.context")}</span></button></div>
-      <div class="pr-nav"><button data-act="prev"${k ? "" : " disabled"}>${t("pray.prev")}</button>
-      <button class="next" data-act="next">${t(k === n - 1 ? "pray.done" : "pray.next")}</button></div></div>`,
+      <div class="pr-nav"><button data-act="prev"${pos ? "" : " disabled"}>${t("pray.prev")}</button>
+      <button class="next" data-act="next">${t(pos === n - 1 ? "pray.done" : "pray.next")}</button></div></div>`,
     { back: { label: prName(p), onClick: () => openPrayTopic(id) } });
   here = ["focus", id, k];
   prayCtx = r;
@@ -2369,11 +2403,11 @@ function openPrayFocus(id, k, { autoplay = false } = {}) {
     pairs = d ? [[d.z, d.e]] : [];
   };
   const step = (to) => {
-    if (to >= 0 && to < n) openPrayFocus(id, to, { autoplay: prayTts.playing });
+    if (to >= 0 && to < n) openPrayFocus(id, order[to], { autoplay: prayTts.playing, order });
     else if (to >= n) openPrayTopic(id);
   };
   const start = () => praySpeak(prayParts(pairs), {
-    onDone: () => (k < n - 1 ? openPrayFocus(id, k + 1, { autoplay: true }) : drawPlay()),
+    onDone: () => (pos < n - 1 ? openPrayFocus(id, order[pos + 1], { autoplay: true, order }) : drawPlay()),
     onStop: drawPlay,
   }).then(drawPlay);
   pageRedraw = fill;
@@ -2410,10 +2444,10 @@ function openPrayFocus(id, k, { autoplay = false } = {}) {
     } else if (act === "chapter") {
       showReader();
       go(r.b, r.c, r.v, { flash: true });
-    } else if (act === "prev") step(k - 1);
-    else if (act === "next") step(k + 1);
+    } else if (act === "prev") step(pos - 1);
+    else if (act === "next") step(pos + 1);
   };
-  onSwipe(body, (dir) => view === "pray" && $(".pr-focus", body) && k + dir >= 0 && k + dir < n && step(k + dir));
+  onSwipe(body, (dir) => view === "pray" && $(".pr-focus", body) && pos + dir >= 0 && pos + dir < n && step(pos + dir));
   drawBm();
   drawPlay();
   fill().then(() => autoplay && start());
@@ -2675,8 +2709,17 @@ function openPrayPicker(items) {
       const id = b.dataset.pt;
       const list = topicItems(id);
       const has = prayTopic(id).vs.map(rKey);
-      if (items.every((k) => has.includes(k))) for (const k of items) { const i = list.indexOf(k); if (i >= 0) list.splice(i, 1); }
-      else list.push(...items.filter((k) => !has.includes(k)));
+      if (items.every((k) => has.includes(k))) {
+        for (const k of items) {
+          const i = list.indexOf(k);
+          if (i >= 0) list.splice(i, 1);
+          delete state.pray.added[`${id}|${k}`];
+        }
+      } else {
+        const fresh = items.filter((k) => !has.includes(k));
+        list.push(...fresh);
+        markAdded(id, fresh);
+      }
       persistPray();
       return draw();
     }
@@ -2690,7 +2733,9 @@ function openPrayPicker(items) {
     e.preventDefault();
     const name = $("#pp-new input", body).value.trim();
     if (!name) return;
-    state.pray.topics.push({ id: newTopicId(), name, items: [...items] });
+    const nid = newTopicId();
+    state.pray.topics.push({ id: nid, name, items: [...items] });
+    markAdded(nid, items);
     persistPray();
     draw();
   };
