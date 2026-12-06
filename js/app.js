@@ -649,6 +649,7 @@ $("#colors").addEventListener("click", (e) => {
   const keys = selectedKeys();
   // Tapping the color a single verse already has removes it.
   const remove = keys.every((k) => state.marks[k]?.[markMode] === markColor);
+  const snap = remove && snapshot();
   for (const k of keys) {
     const m = { ...(state.marks[k] || {}) };
     if (remove) delete m[markMode];
@@ -659,6 +660,7 @@ $("#colors").addEventListener("click", (e) => {
   persist("marks");
   [...selection].forEach(rerenderVerse);
   clearSelection();
+  if (remove) undoToast(t("toast.cleared"), snap);
 });
 
 // Keep the text selection alive while the toolbar is being used.
@@ -670,7 +672,9 @@ function markText(mode, color) {
   // Only marks on the version on screen: offsets in another translation are different words.
   const same = (r, p) => r.b === p.b && r.c === p.c && r.v === p.v && r.lang === p.lang && r.ver === verFamily(p.lang) && r.s === p.s && r.e === p.e;
   const matches = pieces.map((p) => Object.entries(state.ranges).find(([, r]) => same(r, p) && r[mode] === color));
-  if (matches.every(Boolean)) {
+  const snap = snapshot();
+  const remove = matches.every(Boolean);
+  if (remove) {
     // The exact same text already has this colour: tapping again removes it.
     for (const [id, r] of matches) {
       delete r[mode];
@@ -680,10 +684,12 @@ function markText(mode, color) {
   persist("ranges");
   clearSelection();
   refreshPieces(pieces);
+  if (remove) undoToast(t("toast.cleared"), snap);
 }
 
 function clearText() {
   const pieces = textPieces;
+  const snap = snapshot();
   for (const [id, r] of Object.entries(state.ranges)) {
     const hit = pieces.some((p) => r.b === p.b && r.c === p.c && r.v === p.v && r.lang === p.lang && r.ver === verFamily(p.lang) && r.s < p.e && r.e > p.s);
     if (!hit) continue;
@@ -694,6 +700,7 @@ function clearText() {
   persist("ranges");
   clearSelection();
   refreshPieces(pieces);
+  undoToast(t("toast.cleared"), snap);
 }
 
 actionbar.addEventListener("click", async (e) => {
@@ -739,10 +746,14 @@ actionbar.addEventListener("click", async (e) => {
         clearText();
         break;
       }
-      for (const k of keys) delete state.marks[k];
-      persist("marks");
-      verses.forEach(rerenderVerse);
-      clearSelection();
+      {
+        const snap = snapshot();
+        for (const k of keys) delete state.marks[k];
+        persist("marks");
+        verses.forEach(rerenderVerse);
+        clearSelection();
+        undoToast(t("toast.cleared"), snap);
+      }
       break;
     case "done":
       clearSelection();
@@ -1215,12 +1226,62 @@ document.addEventListener("keydown", (e) => {
 });
 
 let toastTimer;
-function toast(msg) {
+function toast(msg, { action, onAction, ms = 1800 } = {}) {
   const el = $("#toast");
   el.textContent = msg;
+  el.classList.toggle("has-act", !!action);
+  if (action) {
+    const b = document.createElement("button");
+    b.textContent = action;
+    b.onclick = () => {
+      el.hidden = true;
+      onAction();
+    };
+    el.append(b);
+  }
   el.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (el.hidden = true), 1800);
+  toastTimer = setTimeout(() => (el.hidden = true), ms);
+}
+
+/* Undo for deletes: take a snapshot() before deleting, then undoToast() shows
+   "已删除… 撤销" for 3 seconds. 撤销 puts everything back as it was, keeping the
+   same objects so pages that are open keep working. */
+const UNDO_KEYS = ["marks", "ranges", "rnotes", "notes", "folders", "pray"];
+const snapshot = () => JSON.stringify(UNDO_KEYS.map((k) => state[k]));
+const putBackDict = (obj, saved) => {
+  for (const k of Object.keys(obj)) delete obj[k];
+  Object.assign(obj, saved);
+};
+const putBackList = (list, saved) => saved.map((x) => {
+  const cur = list.find((y) => y.id === x.id);
+  return cur ? Object.assign(cur, x) : x;
+});
+function undoToast(msg, snap, redraw) {
+  const gen = pageGen;
+  toast(msg, {
+    ms: 3000,
+    action: t("undo"),
+    onAction: () => {
+      const [marks, ranges, rnotes, notes, folders, pray] = JSON.parse(snap);
+      putBackDict(state.marks, marks);
+      putBackDict(state.ranges, ranges);
+      putBackDict(state.rnotes, rnotes);
+      putBackDict(state.notes, notes);
+      state.folders = putBackList(state.folders, folders);
+      state.pray.topics = putBackList(state.pray.topics, pray.topics);
+      for (const [id, items] of Object.entries(pray.extra)) {
+        if (state.pray.extra[id]) state.pray.extra[id].splice(0, Infinity, ...items);
+        else state.pray.extra[id] = items;
+      }
+      putBackDict(state.pray.notes, pray.notes);
+      persist(...UNDO_KEYS);
+      savedSet = null;
+      if (rendered) $$(".v[data-v]", chapterEl).forEach((el) => rerenderVerse(Number(el.dataset.v)));
+      if (gen === pageGen && !page.hidden) (redraw || pageRedraw)?.();
+      toast(t("undone"));
+    },
+  });
 }
 
 /* ============================================================
@@ -1648,22 +1709,25 @@ function openNote(v) {
   $("#note-cancel", body).onclick = closeSheet;
   $("#note-save", body).onclick = () => {
     const text = ta.value.trim();
+    const snap = snapshot();
     if (text) state.notes[k] = { text, t: Date.now() };
     else delete state.notes[k];
     persist("notes");
     closeSheet();
     rerenderVerse(v);
     clearSelection();
-    toast(t(text ? "toast.noteSaved" : "toast.noteDeleted"));
+    if (text) toast(t("toast.noteSaved"));
+    else if (existing) undoToast(t("toast.noteDeleted"), snap);
   };
   const del = $("#note-del", body);
   if (del) del.onclick = () => {
+    const snap = snapshot();
     delete state.notes[k];
     persist("notes");
     closeSheet();
     rerenderVerse(v);
     clearSelection();
-    toast(t("toast.noteDeleted"));
+    undoToast(t("toast.noteDeleted"), snap);
   };
 }
 
@@ -1685,12 +1749,14 @@ function openRangeNote({ g = null, pieces = null }) {
     </div>`);
   const ta = $("#note-text", body);
   setTimeout(() => ta.focus(), 250);
+  const snap = snapshot();
   const done = (msg) => {
     persist("ranges", "rnotes");
     closeSheet();
     clearSelection();
     refreshPieces(parts);
-    toast(t(msg));
+    if (msg === "toast.noteDeleted") undoToast(t(msg), snap);
+    else toast(t(msg));
   };
   $("#note-cancel", body).onclick = closeSheet;
   $("#note-save", body).onclick = () => {
@@ -1749,7 +1815,8 @@ function openMarkMenu(g) {
           toast(t("toast.copyFailed"));
         }
         return closeSheet();
-      case "remove":
+      case "remove": {
+        const snap = snapshot();
         for (const p of parts) {
           delete state.ranges[p.id].hl;
           delete state.ranges[p.id].ul;
@@ -1758,7 +1825,8 @@ function openMarkMenu(g) {
         persist("ranges");
         closeSheet();
         touched();
-        toast(t("toast.cleared"));
+        undoToast(t("toast.cleared"), snap);
+      }
     }
   };
 }
@@ -2106,6 +2174,7 @@ function editSideNote(el) {
   const save = () => {
     if (!el.querySelector("textarea")) return;
     const text = ta.value.trim();
+    if (!text && n && state.pray.notes[key]) undoToast(t("toast.noteDeleted"), snapshot());
     if (!text) delete state.pray.notes[key];
     else {
       const same = n && n.text === text;
@@ -2180,12 +2249,13 @@ function openPrayTopic(id) {
     if (rm) {
       const r = cur.vs[Number(rm.dataset.rm)];
       const key = snKey(id, r);
-      if (state.pray.notes[key] && !confirm(t("pray.removeConfirm"))) return;
+      const snap = snapshot();
       const items = topicItems(id);
       items.splice(items.indexOf(rKey(r)), 1);
       delete state.pray.notes[key];
       persistPray();
-      return fill();
+      fill();
+      return undoToast(t("fav.removed", { ref: itemRef(rKey(r)) }), snap, fill);
     }
     const sv = e.target.closest("[data-save]");
     if (sv) {
@@ -2363,10 +2433,11 @@ function listClicks(body, redraw) {
     if (del) {
       e.stopPropagation();
       const [kind, k] = del.dataset.del.split("|");
-      if (kind === "note" && confirm(t("confirm.deleteNote"))) delete state.notes[k];
-      if (kind === "rnote" && confirm(t("confirm.deleteNote"))) deleteRangeNote(k);
+      const snap = snapshot();
+      if (kind === "note") delete state.notes[k];
+      if (kind === "rnote") deleteRangeNote(k);
       if (kind === "mark") delete state.marks[k];
-      if (kind === "sn" && confirm(t("confirm.deleteNote"))) delete state.pray.notes[k.replace("~", "|")];
+      if (kind === "sn") delete state.pray.notes[k.replace("~", "|")];
       if (kind === "rmark") {
         for (const p of groupPieces(k)) {
           delete state.ranges[p.id].hl;
@@ -2377,6 +2448,7 @@ function listClicks(body, redraw) {
       persist("notes", "marks", "ranges", "rnotes", "pray");
       redraw();
       if (rendered) render({ scrollTo: topVisibleVerse() || activeTab().v });
+      undoToast(t(kind.endsWith("mark") ? "toast.cleared" : "toast.noteDeleted"), snap, redraw);
       return;
     }
     const pray = e.target.closest("[data-pray]");
@@ -2820,10 +2892,11 @@ function openFolder(id) {
   ul.addEventListener("pointercancel", cancelPress);
   ul.addEventListener("contextmenu", (e) => e.preventDefault());
 
-  const done = (msg) => {
+  const done = (msg, snap) => {
     saveFolders();
-    toast(msg);
     setSelecting(false);
+    if (snap) undoToast(msg, snap, draw);
+    else toast(msg);
   };
   body.onclick = (e) => {
     if (pressed) { pressed = false; return; } // the click that ends a long press
@@ -2835,11 +2908,12 @@ function openFolder(id) {
     const act = e.target.closest("[data-sel-act]")?.dataset.selAct;
     if (act && picked.size) {
       const keys = f.items.filter((k) => picked.has(k)); // in the folder's order
+      const snap = snapshot();
       if (act === "move" || act === "copy") {
         return openFolderTarget(f, act, (to) => {
           to.items.unshift(...keys.filter((k) => !to.items.includes(k)));
           if (act === "move") f.items = f.items.filter((k) => !picked.has(k));
-          done(t(act === "move" ? "fav.moved" : "fav.copied", { n: keys.length, name: folderName(to) }));
+          done(t(act === "move" ? "fav.moved" : "fav.copied", { n: keys.length, name: folderName(to) }), snap);
         });
       }
       if (act === "merge") {
@@ -2849,12 +2923,11 @@ function openFolder(id) {
         const rest = f.items.filter((k) => !picked.has(k) && k !== m);
         rest.splice(Math.min(at, rest.length), 0, m);
         f.items = rest;
-        return done(t("fav.merged", { ref: itemRef(m) }));
+        return done(t("fav.merged", { ref: itemRef(m) }), snap);
       }
       if (act === "delete") {
-        if (!confirm(t("fav.delSelConfirm", { n: keys.length }))) return;
         f.items = f.items.filter((k) => !picked.has(k));
-        return done(t("fav.deleted", { n: keys.length }));
+        return done(t("fav.deleted", { n: keys.length }), snap);
       }
       return;
     }
@@ -2866,11 +2939,11 @@ function openFolder(id) {
     const rm = e.target.closest("[data-rm]");
     if (rm) {
       const k = rm.dataset.rm;
-      if (!confirm(t("fav.removeConfirm", { ref: itemRef(k) }))) return;
+      const snap = snapshot();
       f.items = f.items.filter((x) => x !== k);
       saveFolders();
-      toast(t("fav.removed", { ref: itemRef(k) }));
-      return draw();
+      draw();
+      return undoToast(t("fav.removed", { ref: itemRef(k) }), snap, draw);
     }
     const g = e.target.closest("[data-go]");
     if (g) {
