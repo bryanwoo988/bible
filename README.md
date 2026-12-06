@@ -12,7 +12,7 @@ A simple bilingual (Chinese / English) Bible app that installs on a phone's home
 - **朗读**: read-aloud mode switch in the header. When on, tap a verse to listen from there; the player has a progress bar, speed control and voice choice, and continues into the next chapter. When off, tapping verses selects them for marking
 - **标记**: press and hold to select any words, even across verses, then highlight or underline in 5 colours, add a note, copy or save; whole verses can be marked too
 - **导读**: an introduction to every book in Chinese and English (author, date, theme, summary, key verse, outline)
-- **收藏** (under 我的): save verses and prayer passages into your own folders (create, rename, delete, drag to reorder, add a verse by typing its reference); old bookmarks are in 未分类
+- **收藏** (under 我的): save verses and prayer passages into your own folders (create, rename, delete, drag to reorder, add a verse by typing its reference; 选择 or a long press picks several to move, copy, delete or merge into one passage); old bookmarks are in 未分类
 - **历史** (under 我的): a reading log by date and time, showing book, chapter and verse
 - **界面语言**: English, 简体中文 or 繁體中文, chosen on first launch
 - **设定**: font size, light/dark mode, versions, read-aloud voices, backup and restore
@@ -46,6 +46,7 @@ python3 -m http.server 8765
 `node test/pray-topics.js` checks your own prayer topics, adding passages from the Bible, and side notes.
 
 `node test/folders.js` checks 收藏: saving into folders, creating, renaming, reordering and deleting them, and old bookmarks moving to 未分类.
+`node test/folder-select.js` checks 选择 in a folder: select all, move, copy, merge into one passage and delete.
 
 After editing `js/strings/zhs.js` or `js/intro.js`, regenerate the 繁體 files (needs `pip install opencc-python-reimplemented`):
 
