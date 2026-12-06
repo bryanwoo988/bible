@@ -114,6 +114,15 @@ const check = (ok, msg) => { console.log((ok ? "ok   " : "FAIL ") + msg); if (!o
     await p.waitForTimeout(300);
     await shot("q4-added.png");
 
+    // Removing an added passage and tapping 撤销 brings back its date too
+    await p.click('.pr-v[data-k="7"] [data-rm]');
+    await p.waitForSelector("#toast button");
+    let st = await p.evaluate(() => JSON.parse(localStorage.getItem("bible.pray")));
+    check(!st.extra.anxiety.includes("44.8.28") && !st.added["anxiety|44.8.28"], "removed, with its date");
+    await p.click("#toast button");
+    st = await p.evaluate(() => JSON.parse(localStorage.getItem("bible.pray")));
+    check(st.extra.anxiety.includes("44.8.28") && st.added["anxiety|44.8.28"] === added["anxiety|44.8.28"], "撤销 brings it back with the same date");
+
     await p.selectOption("#pr-sort", "order");
     check((await shown()).join() === "0,1,2,3,4,5,6,7", "全部 + 原本顺序 shows the topic as before");
     check(!errors.length, "no JS errors " + JSON.stringify(errors));

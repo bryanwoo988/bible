@@ -3,6 +3,29 @@
 // once, and Settings → "What's new" lists them all (whatsnew.js).
 export const RELEASES = [
   {
+    v: "1.15.2", date: "2026-12-06",
+    notes: {
+      zh: [
+        "修正：在较小的手机上，设定里的「经文显示」和「朗读速度」按钮不再超出框外；英文的「我的」分页「History」也不会被切掉",
+        "修正：在较小的手机上，自己建的祷告主题名称不再缩成一个字，至少会显示几个字",
+        "修正：英文版的「1 passages」改成「1 passage」，只有一章的书显示「1 chapter」",
+        "修正：还原备份时，较长祷告主题的祷告历史不会再被漏掉",
+      ],
+      zht: [
+        "修正：在較小的手機上，設定裡的「經文顯示」和「朗讀速度」按鈕不再超出框外；英文的「我的」分頁「History」也不會被切掉",
+        "修正：在較小的手機上，自己建的禱告主題名稱不再縮成一個字，至少會顯示幾個字",
+        "修正：英文版的「1 passages」改成「1 passage」，只有一章的書顯示「1 chapter」",
+        "修正：還原備份時，較長禱告主題的禱告歷史不會再被漏掉",
+      ],
+      en: [
+        "Fixed: on smaller phones, the Bible text and reading speed buttons in Settings stay inside their box, and the History tab in Mine is no longer cut off",
+        "Fixed: on smaller phones, your own prayer topic's name no longer shrinks to a single character",
+        "Fixed: “1 passages” now reads “1 passage”, and one-chapter books say “1 chapter”",
+        "Fixed: restoring a backup no longer drops prayer history from longer prayer topics",
+      ],
+    },
+  },
+  {
     v: "1.15.1", date: "2026-12-06",
     notes: {
       zh: ["祷告主题的排序按钮变美了：小圆角按钮，图标和文字靠在一起；左边显示目前有几段经文；筛选按钮在小屏幕上也排得下"],

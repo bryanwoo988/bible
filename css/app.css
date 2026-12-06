@@ -297,7 +297,9 @@ body.selecting .pager { display: none; }
 .look-card i { display: block; width: 45%; height: 6px; border-radius: 3px; }
 .look-card b { display: block; width: 75%; height: 5px; border-radius: 3px; background: rgba(127, 127, 127, .35); }
 .look-name { text-align: center; line-height: 1.25; }
-.seg.full button { flex: 1; }
+.seg.full { min-width: 0; }
+/* Full-width choices share the row; long labels wrap instead of spilling out. */
+.seg.full button { flex: 1 1 0; min-width: 0; padding-left: 6px; padding-right: 6px; white-space: normal; line-height: 1.25; }
 
 /* ---------- Sheet ---------- */
 .scrim { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, 0.35); animation: fade 0.2s; }
@@ -480,7 +482,10 @@ body.playing .reader { padding-bottom: calc(190px + var(--safe-b)); }
 .pl-ctrl .big { width: 72px; height: 72px; background: var(--accent); color: var(--bg); }
 .pl-ctrl .big svg { width: 34px; height: 34px; fill: currentColor; }
 body.selecting .player { display: none; }
-#tts-rate button { padding: 7px 8px; }
+/* Six speeds: on a narrow phone they move under their label and share the row. */
+.set-row:has(> #tts-rate) { flex-wrap: wrap; row-gap: 8px; }
+#tts-rate { display: flex; flex: 1 0 auto; }
+#tts-rate button { flex: 1; padding: 7px 6px; }
 
 /* Labeled header buttons */
 .icon-btn.labeled { width: 48px; height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
@@ -610,7 +615,14 @@ body.playing .reader { padding-bottom: calc(var(--nav-h) + 240px + var(--safe-b)
 .page-head h1 { flex: 1; margin: 0; font-size: 22px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .page-back { display: flex; align-items: center; gap: 2px; color: var(--accent); font-size: 16px; margin-left: -8px; padding: 8px 6px; flex: none; }
 .page-back svg { width: 24px; height: 24px; stroke-width: 2.2; }
-.page-actions { display: flex; gap: 6px; align-items: center; flex: none; }
+.page-actions { display: flex; gap: 6px; align-items: center; flex: 0 1 auto; min-width: 0; }
+/* On a narrow phone the title keeps room for a few characters: the back label
+   and the version button give way first. */
+.page-head h1 { min-width: 4.6em; }
+.page-actions .ver-pill { flex: 0 1 auto; min-width: 0; }
+@media (max-width: 400px) {
+  .page-head:has(.page-actions .ver-pill) #page-back-label { display: none; }
+}
 .page-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 12px 16px 28px; }
 .page-body > * { max-width: 720px; margin-left: auto; margin-right: auto; }
 .page-body .list, .page-body .seg.full, .page-body .set-group { max-width: 720px; }

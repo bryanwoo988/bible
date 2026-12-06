@@ -284,4 +284,7 @@ export default {
   "pray.s.addNew": "Added: newest first",
   "pray.s.addOld": "Added: oldest first",
   "pray.f.count": "{n} passages",
+  "pray.count.one": "{n} passage",
+  "pray.f.count.one": "{n} passage",
+  "intro.chapters.one": "{n} chapter",
 };

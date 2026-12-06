@@ -47,6 +47,7 @@ python3 -m http.server 8765
 
 `node test/folders.js` checks 收藏: saving into folders, creating, renaming, reordering and deleting them, and old bookmarks moving to 未分类.
 `node test/pray-filter.js` checks a prayer topic's filters (有小记, 没小记, 已蒙应允) sorting by 小记 date or by when a passage was added, and 逐段默念 following them.
+`node test/sweep.js` opens every page in 简体, 繁體 and English, light and dark, on a small phone, and checks for JS errors, anything spilling out of its box and untranslated text.
 `node test/undo.js` checks that deleting a note, a highlight or a saved passage offers 撤销 for 3 seconds.
 `node test/folder-select.js` checks 选择 in a folder: select all, move, copy, merge into one passage and delete.
 
