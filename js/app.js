@@ -8,7 +8,7 @@ import {
 import { RELEASES, APP_VERSION } from "./releases.js";
 import { PRAY_SECTIONS, PRAY_TOPICS, CREED } from "./prayers.js";
 import { searchTerms, termsRegex, highlightHTML, highlightDOM, searchVersion, hasCjk } from "./search.js";
-import { initSync, loadFirebase, signIn, signOut, syncNow, account, syncState, lastSync, syncError } from "./sync.js";
+import { initSync, connect, loadFirebase, signIn, signOut, syncNow, account, syncState, lastSync, syncError } from "./sync.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -3224,7 +3224,7 @@ const fmtDate = (ts) => { const d = new Date(ts); return `${d.getFullYear()}/${d
 
 async function openIntro(b = activeTab().b) {
   const book = BOOKS[b];
-  const intro = intros()[b];
+  const intro = (await intros())[b];
   const [kc, kv] = intro.key.split(":").map(Number);
   // Interface language first, the other language underneath.
   const pair = (zh, en) => (isEn() ? [en, zh] : [zh, en]);
@@ -3744,6 +3744,12 @@ function startSync() {
     put: putSynced,
     apply: afterSync,
     status: paintSync,
+    // The photo could not load while offline: try again
+    online: () => {
+      $(".navav")?.remove();
+      paintNavAccount();
+      redrawAccount();
+    },
     signedIn: () => {
       paintNavAccount();
       redrawAccount();
@@ -3868,11 +3874,12 @@ function finishWelcome() {
 function hideSplash() {
   const sp = $("#splash");
   if (!sp || sp.classList.contains("out") || sp.classList.contains("glide")) return;
-  const wait = Math.max(0, 350 - performance.now());
+  // Brand-new users see it a moment before the welcome; everyone else only until the app is drawn.
+  const wait = W.shown ? Math.max(0, 350 - performance.now()) : 0;
   setTimeout(() => {
     if (!W.shown) {
       sp.classList.add("out");
-      setTimeout(() => sp.remove(), 500);
+      setTimeout(() => sp.remove(), 300);
       return;
     }
     const logo = $(".logo", sp), wl = $("#welcome .wlogo"), hero = $("#welcome .hero"), c = $(".c", sp);
@@ -3933,6 +3940,7 @@ function refFromHash() {
   if (firstRun && !r) showWelcome();
   else recordingHistory = true;
   hideSplash();
+  setTimeout(connect, 400);
   // After an update: what changed, once (whatsnew.js).
   window.WhatsNew?.init({
     version: APP_VERSION, releases: RELEASES, key: "bible.seenVersion",

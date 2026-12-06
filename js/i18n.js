@@ -2,8 +2,6 @@
 import zhs from "./strings/zhs.js";
 import zht from "./strings/zht.js";
 import en from "./strings/en.js";
-import { INTRO as INTRO_ZHS } from "./intro.js";
-import { INTRO as INTRO_ZHT } from "./intro-zht.js";
 
 const STRINGS = { zhs, zht, en };
 export const UI_LANGS = [
@@ -23,7 +21,8 @@ export function setUiLang(lang) {
 
 export const uiLang = () => current;
 export const isEn = () => current === "en";
-export const intros = () => (current === "zht" ? INTRO_ZHT : INTRO_ZHS);
+/** The book introductions (导读), loaded the first time they are opened. */
+export const intros = async () => (await (current === "zht" ? import("./intro-zht.js") : import("./intro.js"))).INTRO;
 
 /** Translate a key, filling {placeholders} from vars. */
 export function t(key, vars) {

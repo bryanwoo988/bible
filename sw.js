@@ -6,7 +6,7 @@
 const PREFIX = "bible-";
 // Must be "v" + the app version at the top of js/releases.js: the open app compares
 // the two to tell whether a newly installed worker is a newer version than itself.
-const VERSION = "v1.16.0";
+const VERSION = "v1.16.2";
 const SHELL = `${PREFIX}shell-${VERSION}`;
 const DATA = `${PREFIX}data-v1`; // bump only when the text files change
 // Names used before the prefix (up to shell-v11 / data-v1). Nobody else on
@@ -92,18 +92,21 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
-  // App shell: network first so updates show up, fall back to cache offline.
-  // "no-cache" revalidates with the server so a new app.js is never mixed with
-  // stale strings or styles from the browser's HTTP cache.
-  e.respondWith(
-    fetch(url.href, { cache: "no-cache", credentials: "same-origin" })
-      .then((res) => {
-        if (res.ok) caches.open(SHELL).then((c) => c.put(e.request, res.clone()));
-        return res;
-      })
-      .catch(async () => {
-        const shell = await caches.open(SHELL);
-        return (await shell.match(e.request, { ignoreSearch: true })) || (await shell.match("index.html")) || Response.error();
-      }),
-  );
+  // App shell: straight from this version's cache, so the app opens at once with no
+  // waiting on the network. The cache holds exactly the files of this version (put in
+  // at install), so files are never mixed; a new version comes as a new worker with
+  // its own cache, and the open app reloads into it. Files not in the list (Firebase,
+  // pictures) are fetched once and kept.
+  e.respondWith((async () => {
+    const shell = await caches.open(SHELL);
+    const hit = await shell.match(e.request, { ignoreSearch: true });
+    if (hit) return hit;
+    try {
+      const res = await fetch(url.href, { cache: "no-cache", credentials: "same-origin" });
+      if (res.ok) shell.put(e.request, res.clone());
+      return res;
+    } catch {
+      return (e.request.mode === "navigate" && (await shell.match("index.html"))) || Response.error();
+    }
+  })());
 });

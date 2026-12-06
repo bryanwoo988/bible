@@ -37,6 +37,7 @@ const S = {
   last: 0, // when the cloud last had everything
   applying: false,
   ready: null, // promise: firebase loaded
+  stuck: 0, // checks in a row that found it still syncing
   loaded: false, // first answer from the cloud since signing in
 };
 let hooks = { apply: () => {}, status: () => {}, signedIn: () => {} };
@@ -114,11 +115,24 @@ export function initSync(h) {
     for (const k of keys) if (SYNC_KEYS.includes(k)) S.dirty.add(k);
     schedule(1500);
   });
-  addEventListener("online", () => { tellStatus(); schedule(300); });
+  // Back online (e.g. airplane mode off) or back in the app: the old connection may be dead
+  // (iPhone), so make a fresh one, then send what is waiting.
+  addEventListener("online", () => { tellStatus(); hooks.online?.(); setTimeout(reconnect, 500); });
   addEventListener("offline", tellStatus);
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && S.user) schedule(800);
+    if (!document.hidden && S.user) setTimeout(reconnect, 800);
   });
+  // Still "syncing" a while later although online: the connection is stuck, start it again.
+  setInterval(() => {
+    const st = syncState();
+    if (st === "syncing" || st === "connecting") {
+      if (++S.stuck >= 2) reconnect();
+    } else S.stuck = 0;
+  }, 10000);
+}
+
+/** Signed in before: connect, once the app is on screen (Firebase is big; reading comes first). */
+export function connect() {
   if (S.user) loadFirebase().catch(() => { S.failed = true; S.error = "load"; tellStatus(); });
 }
 
@@ -177,6 +191,28 @@ function start() {
   stop();
   const saved = readJSON(BASE);
   S.base = saved?.uid === S.user.uid && saved.data && typeof saved.data === "object" ? saved.data : {};
+  listen();
+}
+
+/** A fresh connection: Firestore's own, the listener, then send what is waiting. */
+async function reconnect() {
+  if (!S.user || !S.db || !navigator.onLine || reconnect.busy) return;
+  reconnect.busy = true;
+  S.stuck = 0;
+  try {
+    await S.db.disableNetwork?.();
+    await S.db.enableNetwork?.();
+  } catch {}
+  reconnect.busy = false;
+  if (!S.user) return;
+  if (!S.loaded || !S.unsub) listen();
+  S.failed = false;
+  if (!S.busy) schedule(0);
+  tellStatus();
+}
+
+function listen() {
+  S.unsub?.();
   S.first = true;
   S.unsub = col().onSnapshot((snap) => {
     // Offline at the start: an empty answer from memory, not the cloud's.
@@ -191,7 +227,7 @@ function start() {
     tellStatus();
     console.warn("sync", e);
     S.unsub = null;
-    setTimeout(() => { if (S.user && !S.unsub) start(); }, 30000);
+    setTimeout(() => { if (S.user && !S.unsub) listen(); }, 15000);
   });
 }
 
@@ -262,6 +298,12 @@ function schedule(ms) {
   tellStatus();
 }
 
+/** No answer in time (a connection that died, e.g. after airplane mode): give up this try. */
+const withTimeout = (p, ms) => new Promise((ok, no) => {
+  const t = setTimeout(() => no(Object.assign(new Error("timeout"), { code: "timeout" })), ms);
+  p.then((v) => { clearTimeout(t); ok(v); }, (e) => { clearTimeout(t); no(e); });
+});
+
 /** Send every changed kind, each in a transaction (another device may write at the same time). */
 async function flush() {
   if (!S.user || !S.db || S.busy) return;
@@ -276,7 +318,7 @@ async function flush() {
       const ref = col().doc(key);
       let sent, M;
       try {
-        await S.db.runTransaction(async (tx) => {
+        await withTimeout(S.db.runTransaction(async (tx) => {
           const d = await tx.get(ref);
           let R;
           try { R = d.exists ? shape(key, JSON.parse(d.data().j)) : undefined; } catch {}
@@ -284,7 +326,7 @@ async function flush() {
           const B = S.base[key] ?? empty(key);
           M = merge(key, sent, B, R ?? B);
           if (!R || !same(M, R)) tx.set(ref, { j: JSON.stringify(M), at: S.fb.firestore.FieldValue.serverTimestamp() });
-        });
+        }), 20000);
       } catch (e) {
         S.dirty.add(key);
         throw e;
@@ -306,7 +348,7 @@ async function flush() {
     S.error = e.code || e.message || "";
     console.warn("sync", e);
     clearTimeout(S.timer);
-    S.timer = setTimeout(() => flush().catch(() => {}), 30000);
+    S.timer = setTimeout(() => (navigator.onLine ? reconnect() : flush()).catch(() => {}), 15000);
   } finally {
     S.busy = false;
     if (changed.length) hooks.apply(changed);

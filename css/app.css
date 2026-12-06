@@ -506,7 +506,7 @@ body.playing #btn-tts { color: var(--accent); }
 :root { --wh-top: calc(var(--safe-t) + 74px); --wcard-h: 450px; --sp-bg: radial-gradient(120% 80% at 50% 38%, #b07d47 0%, #8a5a2b 55%, #6e4520 100%); }
 #splash {
   position: fixed; inset: 0; z-index: 90; background: var(--sp-bg); color: #fff; overflow: hidden;
-  transition: opacity 0.45s ease, visibility 0.45s; pointer-events: none;
+  transition: opacity 0.25s ease, visibility 0.25s; pointer-events: none;
 }
 #splash.out { opacity: 0; visibility: hidden; }
 #splash.glide { background: transparent; }
