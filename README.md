@@ -16,7 +16,12 @@ A simple bilingual (Chinese / English) Bible app that installs on a phone's home
 - **历史** (under 我的): a reading log by date and time, showing book, chapter and verse
 - **界面语言**: English, 简体中文 or 繁體中文, chosen on first launch
 - **设定**: font size, light/dark mode, versions, read-aloud voices, backup and restore
-- Data is stored on the device (localStorage / IndexedDB); nothing is uploaded
+- **登录与同步**: sign in with Google (first-run welcome or 设定 → 账号) to keep notes, marks, saved passages, prayer topics and reading history the same on phone, computer and iPad; without signing in everything stays on the device (localStorage / IndexedDB)
+- **启动画面**: the same picture on the iPhone/iPad launch screen (`splash/`, drawn by `node tools/splash.js` from `splash/source.html`) and in the app while it starts; on the first run the logo glides up into the welcome page
+
+## 登录与同步 Sign-in and sync
+
+Firebase project `bible-988` (its own project, separate from other apps; config in `js/sync.js`). Firebase is loaded from `vendor/` only for people who sign in. Each kind of data is one Firestore document, `users/{uid}/data/{key}`, holding the value as JSON; changes are merged three ways (this device, the cloud, and what both had at the last sync), so edits and deletes made on different devices are all kept. In the Firebase console: Authentication → Google enabled, `bryanwoo988.github.io` an authorized domain, and the Firestore rules in `firestore.rules`.
 
 ## 译本 Versions
 
@@ -49,6 +54,7 @@ python3 -m http.server 8765
 `node test/pray-filter.js` checks a prayer topic's filters (有小记, 没小记, 已蒙应允) sorting by 小记 date or by when a passage was added, and 逐段默念 following them.
 `node test/sweep.js` opens every page in 简体, 繁體 and English, light and dark, on a small phone, and checks for JS errors, anything spilling out of its box and untranslated text.
 `node test/undo.js` checks that deleting a note, a highlight or a saved passage offers 撤销 for 3 seconds.
+`node test/sync.js` checks Google sign-in and sync between a phone and an iPad (Firebase replaced by `test/fake-firebase.js`): data going up on first sign-in, another device's edits reaching an open page, deletes, changes made on both at once, and signing out.
 `node test/folder-select.js` checks 选择 in a folder: select all, move, copy, merge into one passage and delete.
 
 After editing `js/strings/zhs.js` or `js/intro.js`, regenerate the 繁體 files (needs `pip install opencc-python-reimplemented`):

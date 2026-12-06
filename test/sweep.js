@@ -54,7 +54,7 @@ const check = (ok, msg) => { if (!ok) { console.log("FAIL " + msg); failed++; } 
             const vw = document.documentElement.clientWidth;
             const wide = [];
             for (const el of document.querySelectorAll("body *")) {
-              if (el.closest("[hidden], .pr-chips, .tabstrip, .lib-seg, .sheet[hidden]")) continue;
+              if (el.closest("[hidden], .pr-chips, .tabstrip, .lib-seg, .sheet[hidden], #splash")) continue;
               const cs = getComputedStyle(el);
               if (cs.display === "none" || cs.visibility === "hidden" || cs.position === "fixed" && el.id === "toast") continue;
               const rc = el.getBoundingClientRect();

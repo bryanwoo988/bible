@@ -22,6 +22,24 @@
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <!-- iPhone / iPad launch screens (splash/source.html, tools/splash.js) -->
+  <link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/splash-1320x2868.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/splash-1290x2796.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/splash-1284x2778.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/splash-1260x2736.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/splash-1242x2688.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="splash/splash-828x1792.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/splash-1242x2208.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/splash-1206x2622.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/splash-1179x2556.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/splash-1170x2532.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/splash-1125x2436.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="splash/splash-750x1334.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="splash/splash-640x1136.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="splash/splash-2048x2732.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 834px) and (device-height: 1194px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="splash/splash-1668x2388.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="splash/splash-1640x2360.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="splash/splash-1536x2048.png">
   <link rel="stylesheet" href="css/app.css">
   <script>
     // Apply theme before first paint to avoid a flash.
@@ -147,8 +165,26 @@
 
   <div class="toast" id="toast" hidden></div>
 
-  <!-- First-run welcome -->
+  <!-- First-run welcome: sign in with Google, or start without -->
   <section class="welcome" id="welcome" hidden role="dialog" aria-modal="true"></section>
+
+  <!-- Launch screen (the same picture as splash/*.png), faded out once the app is drawn -->
+  <div id="splash" aria-hidden="true">
+    <div class="rings"><i style="width:220px;height:220px"></i><i style="width:340px;height:340px"></i><i style="width:470px;height:470px"></i><i style="width:620px;height:620px"></i></div>
+    <div class="c"><div class="logo"><img src="icons/logo.png" alt=""></div><div class="tt" id="sp-t">圣经</div><div class="ss" id="sp-s">HOLY BIBLE</div></div>
+    <div class="bb" id="sp-b">读经 · 祷告 · 默想</div>
+  </div>
+  <script>
+    (function () {
+      var ui; try { ui = JSON.parse(localStorage.getItem("bible.settings") || "{}").ui; } catch (e) {}
+      if (!ui) { var n = (navigator.language || "").toLowerCase(); ui = n.indexOf("zh") === 0 ? (/tw|hk|mo|hant/.test(n) ? "zht" : "zhs") : "en"; }
+      var T = { zht: ["聖經", "讀經 · 禱告 · 默想"], en: ["Holy Bible", "READ · PRAY · REFLECT"] }[ui];
+      if (!T) return;
+      document.getElementById("sp-t").textContent = T[0];
+      document.getElementById("sp-b").textContent = T[1];
+      if (ui === "en") document.getElementById("sp-s").style.display = "none";
+    })();
+  </script>
 
   <script src="whatsnew.js"></script>
   <script type="module" src="js/app.js"></script>

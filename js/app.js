@@ -8,6 +8,7 @@ import {
 import { RELEASES, APP_VERSION } from "./releases.js";
 import { PRAY_SECTIONS, PRAY_TOPICS, CREED } from "./prayers.js";
 import { searchTerms, termsRegex, highlightHTML, highlightDOM, searchVersion, hasCjk } from "./search.js";
+import { initSync, loadFirebase, signIn, signOut, syncNow, account, syncState, lastSync, syncError } from "./sync.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -1878,6 +1879,10 @@ function reopenAfterUpdate() {
     at = JSON.parse(sessionStorage.getItem("bible.reopen"));
     sessionStorage.removeItem("bible.reopen");
   } catch {}
+  reopen(at);
+}
+
+function reopen(at) {
   if (!Array.isArray(at)) return;
   const [name, id, k] = at;
   const topic = typeof id === "string" && prayTopic(id);
@@ -3318,6 +3323,7 @@ function openSettings(focusImport = false) {
   const seg = (id, key, options) =>
     `<div class="seg" id="${id}">${options.map(([v, label]) => `<button data-v="${v}" class="${String(s[key]) === String(v) ? "on" : ""}">${label}</button>`).join("")}</div>`;
   const body = openPage("settings", t("set.title"), `
+    <div id="acct-box">${accountHTML()}</div>
     ${verCard()}
     <div class="ver-links"><a href="#" id="whats-new">${t("whatsNew")}</a></div>
 
@@ -3396,6 +3402,7 @@ function openSettings(focusImport = false) {
     <input type="file" id="file-version" accept=".json,application/json" hidden>
     <input type="file" id="file-backup" accept=".json,application/json" hidden>`);
   here = ["settings"];
+  accountClicks(body);
 
   $("#ui-lang", body).onclick = (e) => {
     const el = e.target.closest("[data-v]");
@@ -3553,56 +3560,342 @@ function openSettings(focusImport = false) {
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applySettings);
 
 /* ============================================================
-   First-run welcome: language, appearance, then where to start
+   Google account and sync (js/sync.js does the work)
    ============================================================ */
 
-function showWelcome() {
-  const el = $("#welcome");
-  const s = state.settings;
-  const draw = () => {
-    el.innerHTML = `<div class="welcome-card">
-      <img src="icons/logo.png" alt="" class="welcome-logo" width="112" height="112">
-      <h1>${t("welcome.title")}</h1>
-      <p class="welcome-sub">Holy Bible · 圣经 · 聖經</p>
-      <div class="welcome-label">${t("welcome.lang")}</div>
-      <div class="welcome-langs">${UI_LANGS.map(([v, label]) =>
-        `<button data-lang="${v}" class="${uiLang() === v ? "on" : ""}">${label}</button>`).join("")}</div>
-      <div class="welcome-label">${t("welcome.theme")}</div>
-      <div class="seg full">${["light", "dark", "system"].map((v) =>
-        `<button data-theme="${v}" class="${s.theme === v ? "on" : ""}">${t("theme." + v)}</button>`).join("")}</div>
-      <button class="btn primary welcome-go" id="welcome-go">${t("welcome.continue")}</button>
+const GLOGO = '<svg class="glogo" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>';
+const AICON = {
+  sync: '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-14.3 4.9M4 12a8 8 0 0 1 14.3-4.9"/><path d="M18.5 3v4.2h-4.2M5.5 21v-4.2h4.2"/></svg>',
+  out: '<svg viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/></svg>',
+  check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  cloud: '<svg viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5z"/></svg>',
+  globe: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>',
+};
+
+/** The photo, or the first letter of the name on a colored circle. */
+function avatarHTML(u) {
+  const letter = esc((u.name || u.email || "?").trim().charAt(0).toUpperCase() || "?");
+  return u.photo
+    ? `<img src="${esc(u.photo)}" alt="" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('b'),{textContent:'${letter}'}))">`
+    : `<b>${letter}</b>`;
+}
+
+function syncLine() {
+  const st = syncState();
+  if (st === "offline") return t("acct.offlineSub");
+  if (st === "error") return t("acct.errorSub");
+  if (st === "syncing" || st === "connecting") return t("acct.syncing");
+  const ago = Math.floor((Date.now() - lastSync()) / 60000);
+  const when = !lastSync() || ago < 1 ? t("acct.lastJust") : ago < 60 ? t("acct.lastMin", { n: ago }) : t("acct.lastAt", { time: fmtTime(lastSync()) });
+  return `${when} · ${t("acct.what")}`;
+}
+
+function statusChip() {
+  const st = syncState();
+  if (st === "ok") return `<span class="st ok">${AICON.check}${t("acct.synced")}</span>`;
+  if (st === "offline") return `<span class="st warn">${t("acct.offline")}</span>`;
+  if (st === "error") return `<span class="st warn">${t("acct.error")}</span>`;
+  return `<span class="st busy">${AICON.sync}${t("acct.syncingShort")}</span>`;
+}
+
+let askSignOut = false;
+function accountHTML() {
+  const u = account();
+  if (!u) {
+    return `<div class="set-title">${t("acct.title")}</div>
+      <button class="gbtn" id="g-signin">${GLOGO}<span>${t("acct.google")}</span></button>
+      <div class="gnote">${AICON.cloud}<span>${t("acct.note")}</span></div>`;
+  }
+  return `<div class="set-title">${t("acct.title")}</div>
+    <div class="acct">
+      <div class="acct-me"><span class="av">${avatarHTML(u)}</span>
+        <span class="who"><b>${esc(u.name || u.email)}</b>${u.name && u.email ? `<small>${esc(u.email)}</small>` : ""}</span>
+        <span id="acct-st">${statusChip()}</span></div>
+      <button id="sync-now"><span class="mi">${AICON.sync}</span><span class="lbl">${t("acct.syncNow")}<small id="acct-sub">${syncLine()}</small></span></button>
+      ${askSignOut
+        ? `<div class="ask"><p><b>${t("acct.askT")}</b>${t("acct.ask")}</p>
+            <div class="row"><button id="out-no">${t("cancel")}</button><button class="danger" id="out-yes">${t("acct.signOut")}</button></div></div>`
+        : `<button class="out" id="sign-out"><span class="mi">${AICON.out}</span><span class="lbl">${t("acct.signOut")}</span></button>`}
     </div>`;
-  };
-  el.onclick = (e) => {
-    const btn = e.target.closest("button");
+}
+
+function redrawAccount() {
+  const box = $("#acct-box");
+  if (!box || view !== "settings") return;
+  box.innerHTML = accountHTML();
+}
+
+/** The status in Settings and the dot on the photo in the bottom bar. */
+function paintSync() {
+  paintNavAccount();
+  const chip = $("#acct-st"), sub = $("#acct-sub");
+  if (chip) chip.innerHTML = statusChip();
+  if (sub) sub.textContent = syncLine();
+}
+
+function accountClicks(body) {
+  askSignOut = false;
+  if (!account()) loadFirebase().catch(() => {}); // ready before the tap, so Google's window may open
+  body.addEventListener("click", async (e) => {
+    const btn = e.target.closest("#g-signin, #sync-now, #sign-out, #out-no, #out-yes");
     if (!btn) return;
-    if (btn.dataset.lang) {
+    if (btn.id === "g-signin") {
+      if (btn.getAttribute("aria-busy")) return;
+      btn.setAttribute("aria-busy", "true");
+      $("span", btn).textContent = t("welcome.signing");
+      try {
+        if (await signIn()) toast(t("acct.signedIn"));
+      } catch (err) {
+        toast(signInError(err), { ms: 4000 });
+      }
+      redrawAccount();
+    } else if (btn.id === "sync-now") {
+      btn.classList.add("spin");
+      await syncNow();
+      setTimeout(() => btn.classList.remove("spin"), 400);
+      paintSync();
+      if (syncState() === "ok") toast(t("acct.synced"));
+    } else if (btn.id === "sign-out" || btn.id === "out-no") {
+      askSignOut = btn.id === "sign-out";
+      redrawAccount();
+    } else if (btn.id === "out-yes") {
+      askSignOut = false;
+      await signOut();
+      toast(t("acct.signedOut"));
+    }
+  });
+}
+
+function signInError(err) {
+  const code = err?.code || "";
+  if (code === "auth/network-request-failed" || !navigator.onLine) return t("acct.net");
+  if (code === "auth/unauthorized-domain") return t("acct.domain");
+  return t("acct.failed");
+}
+
+/** Signed in: the bottom bar shows the photo instead of the gear. */
+function paintNavAccount() {
+  const btn = $('#bottomnav [data-nav="settings"]');
+  const u = account();
+  btn.classList.toggle("signed", !!u);
+  let av = $(".navav", btn);
+  if (!u) return av?.remove();
+  const key = u.uid + "|" + u.photo + "|" + u.name;
+  if (!av || av.dataset.key !== key) {
+    av?.remove();
+    av = document.createElement("span");
+    av.className = "navav";
+    av.dataset.key = key;
+    av.innerHTML = `<span class="pic">${avatarHTML(u)}</span><i class="dot"></i>`;
+    btn.prepend(av);
+  }
+  av.classList.toggle("warn", ["error", "offline"].includes(syncState()));
+}
+
+/* Changes from another device: put them in and redraw what is on screen. */
+function putSynced(key, v) {
+  if (key === "folders") state.folders = putBackList(state.folders, v);
+  else if (key === "history") state.history.splice(0, Infinity, ...v);
+  else if (key === "pray") {
+    state.pray.topics = putBackList(state.pray.topics, v.topics);
+    for (const id of Object.keys(state.pray.extra)) if (!v.extra[id]) delete state.pray.extra[id];
+    for (const [id, items] of Object.entries(v.extra)) {
+      if (state.pray.extra[id]) state.pray.extra[id].splice(0, Infinity, ...items);
+      else state.pray.extra[id] = items;
+    }
+    putBackDict(state.pray.notes, v.notes);
+    putBackDict(state.pray.added, v.added);
+  } else putBackDict(state[key], v);
+}
+
+let syncRedraw = false;
+function afterSync(keys) {
+  savedSet = null;
+  if (rendered && keys.some((k) => ["marks", "ranges", "rnotes", "notes", "folders"].includes(k))) {
+    $$(".v[data-v]", chapterEl).forEach((el) => rerenderVerse(Number(el.dataset.v)));
+  }
+  if (!page.hidden && view !== "settings") {
+    syncRedraw = true;
+    redrawWhenFree();
+  }
+}
+
+/** Never redraw under someone's fingers: typing, a sheet, dragging, selecting or read-aloud. */
+function redrawWhenFree() {
+  clearTimeout(redrawWhenFree.t);
+  if (!syncRedraw) return;
+  const a = document.activeElement;
+  const busy = (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || !sheet.hidden
+    || document.body.classList.contains("selecting") || document.body.classList.contains("sorting")
+    || tts.playing || prayTts.playing || $("#page-body .sel-bar, #page-body .selecting");
+  if (busy) return void (redrawWhenFree.t = setTimeout(redrawWhenFree, 1500));
+  syncRedraw = false;
+  if (page.hidden || view === "settings") return;
+  const y = window.scrollY;
+  if (pageRedraw) pageRedraw();
+  else if (here) reopen(here);
+  else return;
+  window.scrollTo(0, y);
+}
+
+function startSync() {
+  paintNavAccount();
+  initSync({
+    put: putSynced,
+    apply: afterSync,
+    status: paintSync,
+    signedIn: () => {
+      paintNavAccount();
+      redrawAccount();
+      if (W.shown && account() && W.busy) leaveWelcome();
+    },
+  });
+  setInterval(() => $("#acct-sub") && paintSync(), 30000);
+}
+
+/* ============================================================
+   Launch screen and first-run welcome: sign in with Google, or start without
+   ============================================================ */
+
+const deviceLang = () => {
+  const n = (navigator.language || "").toLowerCase();
+  return n.startsWith("zh") ? (/tw|hk|mo|hant/.test(n) ? "zht" : "zhs") : "en";
+};
+const W = { shown: false, busy: null, menu: false };
+const RINGS = `<div class="rings">${[220, 340, 470, 620].map((w) => `<i style="width:${w}px;height:${w}px"></i>`).join("")}</div>`;
+
+function showWelcome() {
+  W.shown = true;
+  W.busy = null;
+  W.menu = false;
+  loadFirebase().catch(() => {}); // ready before the tap, so Google's window may open
+  drawWelcome();
+  $("#welcome").hidden = false;
+  // Nothing behind the welcome screen should be scrollable (iOS scroll capture).
+  document.body.classList.add("page-open");
+}
+
+function drawWelcome() {
+  const el = $("#welcome");
+  const sp = $("#splash");
+  const waiting = sp && !sp.classList.contains("out") && !sp.classList.contains("glide"); // the launch screen hands over to this
+  const card = W.busy
+    ? `<div class="wload"><div class="wspin"></div><b>${t(W.busy === "loading" ? "welcome.loading" : "welcome.signing")}</b>
+        ${W.busy === "google" ? `<span>${t("welcome.signHint")}</span>` : ""}</div>`
+    : `<h2>${t("welcome.title")}</h2><p class="wlead">${t("welcome.lead")}</p>
+       <button class="wbtn g" id="w-google">${GLOGO}${t("welcome.google")}</button>
+       <p class="wsub">${t("welcome.googleSub")}</p>
+       <div class="wor">${t("welcome.or")}</div>
+       <button class="wbtn gst" id="w-guest">${t("welcome.guest")}</button>
+       <p class="wfoot">${t("welcome.foot")}</p>`;
+  const cur = UI_LANGS.find(([v]) => v === uiLang()) || UI_LANGS[0];
+  el.innerHTML = `${RINGS}
+    <button class="wlang" id="w-lang" aria-haspopup="true" aria-label="${cur[1]}">${AICON.globe}<span class="long">${cur[1]}</span><span class="short">${{ zhs: "简", zht: "繁", en: "EN" }[cur[0]]}</span> ▾</button>
+    <div class="hero"${waiting ? ' style="opacity:0"' : ""}><div class="wlogo"><img src="icons/logo.png" alt=""></div>
+      <div class="tt">${t("splash.name")}</div><div class="ss">${t("splash.sub")}</div></div>
+    <div class="wcard${waiting ? " pre" : W.drawn ? " still" : ""}">${card}</div>
+    ${W.menu ? `<div class="wdim" id="w-dim"></div><div class="wmenu">${UI_LANGS.map(([v, label]) =>
+      `<button data-lang="${v}" class="${v === uiLang() ? "on" : ""}">${label}${v === uiLang() ? " ✓" : ""}</button>`).join("")}</div>` : ""}`;
+  W.drawn = true;
+  el.onclick = async (e) => {
+    const btn = e.target.closest("button, #w-dim");
+    if (!btn) return;
+    if (btn.id === "w-lang" || btn.id === "w-dim") {
+      W.menu = !W.menu && btn.id === "w-lang";
+      drawWelcome();
+    } else if (btn.dataset.lang) {
+      const s = state.settings;
       s.ui = btn.dataset.lang;
+      persist("settings");
       setUiLang(s.ui);
       applyI18n();
       renderColors();
       updateListenButton();
       render();
-    } else if (btn.dataset.theme) {
-      s.theme = btn.dataset.theme;
-      applySettings();
-    } else if (btn.id === "welcome-go") {
-      s.onboarded = true;
-      recordingHistory = true;
-      persist("settings");
-      el.hidden = true;
-      document.body.classList.remove("page-open");
-      openBooks({ newTab: false, title: t("nav.start") });
+      W.menu = false;
+      drawWelcome();
+    } else if (btn.id === "w-guest") {
+      finishWelcome();
+    } else if (btn.id === "w-google") {
+      welcomeGoogle();
+    }
+  };
+}
+
+async function welcomeGoogle() {
+  if (W.busy) return;
+  W.busy = "google";
+  drawWelcome();
+  try {
+    const ok = await signIn();
+    if (ok || account()) return leaveWelcome();
+  } catch (err) {
+    toast(signInError(err), { ms: 4000 });
+  }
+  W.busy = null;
+  if (W.shown) drawWelcome();
+}
+
+/** Signed in: "loading your notes" until they are in (or a few seconds), then into the app. */
+async function leaveWelcome() {
+  if (!W.shown || W.busy === "loading") return;
+  W.busy = "loading";
+  drawWelcome();
+  const t0 = Date.now();
+  while (W.shown && syncState() === "connecting" && Date.now() - t0 < 6000) await new Promise((r) => setTimeout(r, 100));
+  finishWelcome();
+}
+
+function finishWelcome() {
+  if (!W.shown) return;
+  W.shown = false;
+  W.busy = null;
+  const el = $("#welcome");
+  state.settings.onboarded = true;
+  recordingHistory = true;
+  persist("settings");
+  el.classList.add("leave");
+  setTimeout(() => {
+    el.hidden = true;
+    el.classList.remove("leave");
+    el.innerHTML = "";
+  }, 350);
+  document.body.classList.remove("page-open");
+  openBooks({ newTab: false, title: t("nav.start") });
+}
+
+/** The launch screen fades once the app is drawn; on the first run the logo glides up into the welcome. */
+function hideSplash() {
+  const sp = $("#splash");
+  if (!sp || sp.classList.contains("out") || sp.classList.contains("glide")) return;
+  const wait = Math.max(0, 350 - performance.now());
+  setTimeout(() => {
+    if (!W.shown) {
+      sp.classList.add("out");
+      setTimeout(() => sp.remove(), 500);
       return;
     }
-    persist("settings");
-    draw();
-  };
-  draw();
-  el.hidden = false;
-  // Nothing behind the welcome screen should be scrollable (iOS scroll capture).
-  document.body.classList.add("page-open");
+    const logo = $(".logo", sp), wl = $("#welcome .wlogo"), hero = $("#welcome .hero"), c = $(".c", sp);
+    if (!logo || !wl) return sp.remove();
+    // The background is the same: only the logo and name move, from the middle to the top.
+    sp.classList.add("glide");
+    const a = logo.getBoundingClientRect(), b = wl.getBoundingClientRect();
+    $$(".rings, .bb", sp).forEach((x) => { x.style.transition = "opacity .3s"; x.style.opacity = 0; });
+    c.style.transformOrigin = "50% 0";
+    c.style.transition = "transform .5s cubic-bezier(.2,.9,.25,1)";
+    c.style.transform = `translateY(calc(-50% + ${b.top - a.top}px)) scale(${b.width / a.width})`;
+    const card = $("#welcome .wcard");
+    if (card) {
+      card.classList.add("go");
+      requestAnimationFrame(() => card.classList.remove("pre"));
+    }
+    setTimeout(() => {
+      if (hero) hero.style.opacity = "";
+      sp.remove();
+    }, 520);
+  }, wait);
 }
+setTimeout(hideSplash, 2500); // never longer than this
 
 /* ============================================================
    Start
@@ -3622,7 +3915,7 @@ function refFromHash() {
   const firstRun = !state.settings.onboarded && !state.history.length;
   if (!firstRun) state.settings.onboarded = true;
   else recordingHistory = false;
-  if (!state.settings.ui) state.settings.ui = "en";
+  if (!state.settings.ui) state.settings.ui = firstRun ? deviceLang() : "en";
   persist("settings");
   setUiLang(state.settings.ui);
   applyI18n();
@@ -3630,6 +3923,7 @@ function refFromHash() {
   applySettings();
   updateListenButton();
   updateNav();
+  startSync();
   await loadImported();
   if (!hasVersion(state.settings.zh)) state.settings.zh = "cuv";
   // Allow deep links like #约3:16 or #John3:16
@@ -3638,6 +3932,7 @@ function refFromHash() {
   await render({ flash: !!r?.verse });
   if (firstRun && !r) showWelcome();
   else recordingHistory = true;
+  hideSplash();
   // After an update: what changed, once (whatsnew.js).
   window.WhatsNew?.init({
     version: APP_VERSION, releases: RELEASES, key: "bible.seenVersion",
