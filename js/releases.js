@@ -3,6 +3,23 @@
 // once, and Settings → "What's new" lists them all (whatsnew.js).
 export const RELEASES = [
   {
+    v: "1.16.1", date: "2026-12-06",
+    notes: {
+      zh: [
+        "修正：关掉飞行模式或重新连上网络后，同步不会再一直停在「同步中」，会自动重新连线，把离线时的修改送上去",
+        "修正：离线时打开 App，连上网络后会重新显示你的 Google 头像",
+      ],
+      zht: [
+        "修正：關掉飛航模式或重新連上網路後，同步不會再一直停在「同步中」，會自動重新連線，把離線時的修改送上去",
+        "修正：離線時打開 App，連上網路後會重新顯示你的 Google 頭像",
+      ],
+      en: [
+        "Fixed: after airplane mode or losing the connection, sync no longer stays on “Syncing”. It reconnects by itself and sends the changes you made offline",
+        "Fixed: if the app was opened offline, your Google photo shows again once you're back online",
+      ],
+    },
+  },
+  {
     v: "1.16.0", date: "2026-12-06",
     notes: {
       zh: [

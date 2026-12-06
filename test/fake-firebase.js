@@ -68,7 +68,7 @@ const FAKE = () => {
       (async function poll() {
         while (!stop) {
           const r = await window.__fbAll(uid);
-          if (r.version !== last && !stop) { last = r.version; cb(snapOf(r.docs)); }
+          if (r.version !== last && !stop && !window.__fbDead) { last = r.version; cb(snapOf(r.docs)); }
           await new Promise((res) => setTimeout(res, 250));
         }
       })();
@@ -76,6 +76,8 @@ const FAKE = () => {
     },
   });
   const DB = {
+    disableNetwork: async () => {},
+    enableNetwork: async () => { window.__fbDead = false; },
     collection: () => ({ doc: (uid) => ({ collection: () => col(uid) }) }),
     async runTransaction(fn) {
       for (let i = 0; i < 10; i++) {
@@ -84,6 +86,8 @@ const FAKE = () => {
         const tx = {
           async get(ref) {
             uid = ref.uid;
+            // A connection that died (airplane mode on an iPhone): no answer until it is made again
+            if (window.__fbDead) await new Promise(() => {});
             const d = await window.__fbGet(ref.uid, ref.key);
             seen[ref.key] = d.ver;
             return { exists: d.j != null, data: () => ({ j: d.j }) };

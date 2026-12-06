@@ -3744,6 +3744,12 @@ function startSync() {
     put: putSynced,
     apply: afterSync,
     status: paintSync,
+    // The photo could not load while offline: try again
+    online: () => {
+      $(".navav")?.remove();
+      paintNavAccount();
+      redrawAccount();
+    },
     signedIn: () => {
       paintNavAccount();
       redrawAccount();

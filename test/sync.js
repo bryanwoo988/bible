@@ -123,6 +123,28 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       return want(a) && want(c) && want(cloud.docs(ME.uid).marks);
     }, 8000), "changes made on both at the same time are all kept (and the removed one stays removed)");
 
+    // Airplane mode: the connection dies; changes wait, and go up once back online
+    await phone.click('[data-nav="me"]');
+    await phone.click('#lib-seg [data-tab="marks"]');
+    await phone.waitForSelector('[data-del]');
+    await phone.evaluate(() => (window.__fbDead = true));
+    await phone.context().setOffline(true);
+    const marksBefore = Object.keys(cloud.docs(ME.uid).marks).length;
+    await phone.click("[data-del]");
+    await wait(1500);
+    check(Object.keys(cloud.docs(ME.uid).marks).length === marksBefore, "offline: the delete waits on the phone");
+    await phone.click('[data-nav="settings"]');
+    await phone.waitForSelector("#acct-st");
+    await until(async () => (await phone.textContent("#acct-st")).includes("离线"));
+    check((await phone.textContent("#acct-st")).includes("离线") && (await phone.isVisible(".navav.warn .dot")), "离线, and an orange dot on the photo");
+    await phone.context().setOffline(false);
+    check(await until(() => Object.keys(cloud.docs(ME.uid).marks).length === marksBefore - 1, 8000), "back online: the delete goes up");
+    check(await until(async () => (await phone.textContent("#acct-st")).includes("已同步")), "✓ 已同步 again, not stuck on 同步中");
+    // A dead connection while still online (an iPhone coming back to the app): fixed by itself
+    await phone.evaluate(() => (window.__fbDead = true));
+    await phone.click("#sync-now");
+    check(await until(async () => (await phone.textContent("#acct-st")).includes("已同步"), 45000), "a stuck sync starts again by itself");
+
     // Sign out: asks in place, keeps what is on the phone
     await phone.click('[data-nav="settings"]');
     await phone.waitForSelector("#sign-out");
@@ -136,7 +158,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     await phone.click("#out-yes");
     await phone.waitForSelector("#g-signin");
     check(!(await phone.$(".navav")), "signed out: the gear again");
-    check((await local(phone, "marks"))?.["1.1.1"], "the data stays on the phone");
+    check(Object.keys((await local(phone, "marks")) || {}).length === marksBefore - 1 && marksBefore > 1, "the data stays on the phone");
     check(!(await phone.evaluate(() => localStorage.getItem("bible.account"))), "the account is forgotten");
     // Changes after signing out stay on the phone
     const before = JSON.stringify(cloud.docs(ME.uid).marks);
