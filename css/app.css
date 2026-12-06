@@ -886,3 +886,13 @@ body.text-en .pr-focus .pr-e { margin-top: 0; font-size: calc(var(--fs) + 2px); 
 .fav-sort li.empty-state { border: 0; }
 .page-more { width: 40px; height: 36px; display: grid; place-items: center; color: var(--accent); }
 .page-more svg { width: 22px; height: 22px; }
+
+/* 我的: the tabs dock at the bottom, above the navigation */
+.lib-dock {
+  position: fixed; z-index: 30; left: 0; right: 0; bottom: calc(var(--nav-h) + var(--safe-b));
+  background: var(--bg); border-top: 1px solid var(--line); padding: 8px 16px;
+}
+.lib-dock .seg { max-width: 720px; margin: 0 auto; }
+#lib-list { padding-bottom: 64px; }
+/* While typing (the keyboard is up) the dock would float over the text: hide it. */
+body:has(#lib-list input:focus) .lib-dock { display: none; }

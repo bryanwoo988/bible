@@ -2131,9 +2131,11 @@ function openMePage() {
   here = ["me"];
   const draw = () => {
     const cur = LIB_TABS.includes(state.settings.libTab) ? state.settings.libTab : "notes";
-    body.innerHTML = `<div class="seg full" id="lib-seg" style="margin-bottom:6px">
+    // The tabs sit at the bottom, above the navigation, where the thumb reaches them.
+    body.innerHTML = `<div id="lib-list"></div>
+      <div class="lib-dock"><div class="seg full" id="lib-seg">
         ${LIB_TABS.map((id) => `<button data-tab="${id}" class="${cur === id ? "on" : ""}">${t("lib." + id)}</button>`).join("")}
-      </div><div id="lib-list"></div>`;
+      </div></div>`;
     $("#lib-seg", body).onclick = (e) => {
       const el = e.target.closest("[data-tab]");
       if (el) pick(el.dataset.tab);
