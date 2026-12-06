@@ -57,7 +57,7 @@ function loadFolders() {
 function loadPray() {
   const p = load("pray", null) || {};
   const obj = (x) => (x && typeof x === "object" && !Array.isArray(x) ? x : {});
-  return { topics: Array.isArray(p.topics) ? p.topics : [], extra: obj(p.extra), notes: obj(p.notes) };
+  return { topics: Array.isArray(p.topics) ? p.topics : [], extra: obj(p.extra), notes: obj(p.notes), added: obj(p.added) };
 }
 
 const validTab = (t) => t && Number.isInteger(t.b) && t.b >= 0 && t.b < 66 && Number.isInteger(t.c) && t.c >= 1;
@@ -237,6 +237,15 @@ function mergePray(p) {
       if (!okTopicId(id) || !okItem(item) || !okNote(n) || (n.done !== undefined && !okTime(n.done))) continue;
       const k = `${ids[id] || id}|${item}`;
       if (!state.pray.notes[k]) state.pray.notes[k] = { text: n.text, t: n.t, ...(n.done ? { done: n.done } : {}) };
+    }
+  }
+  // When passages were added to topics
+  if (isObj(p.added)) {
+    for (const [key, at] of Object.entries(p.added)) {
+      const [id, item] = key.split("|");
+      if (!okTopicId(id) || !okItem(item) || !okTime(at)) continue;
+      const k = `${ids[id] || id}|${item}`;
+      if (!state.pray.added[k]) state.pray.added[k] = at;
     }
   }
 }

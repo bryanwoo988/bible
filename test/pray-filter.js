@@ -71,17 +71,51 @@ const check = (ok, msg) => { console.log((ok ? "ok   " : "FAIL ") + msg); if (!o
     await p.waitForTimeout(300);
     await shot("q3-answered.png");
 
-    // A card still opens its own passage
+    // A card opens its own passage, counted among those shown
     await p.click('.pr-v[data-k="4"] .pr-z');
     await p.waitForSelector("#pr-text .t");
-    check((await p.textContent("#page-title")) === "5 / 6", "tapping a filtered card opens that passage");
+    check((await p.textContent("#page-title")) === "1 / 1" && (await p.textContent('[data-act="next"]')) === "完成", "a filtered card opens as 1 / 1");
     // The choice stays while the app is open; 全部 + 原本顺序 is the normal page
     await p.click("#page-back");
     await p.waitForSelector("#pr-filter");
     check((await shown()).join() === "4", "the filter stays when coming back");
+    // 逐段默念 walks the passages shown, in their order: 有小记, 旧到新 = 3, 0, 4
+    await p.click('[data-show="notes"]');
+    await p.click(".pr-start");
+    await p.waitForSelector("#pr-text .t");
+    const ref = () => p.textContent(".pr-focus > .pr-ref");
+    check((await p.textContent("#page-title")) === "1 / 3" && (await ref()).includes("诗篇 55:22"), "逐段默念 starts at the oldest 小记: " + (await ref()));
+    await p.click('[data-act="next"]');
+    await p.waitForSelector("#pr-text .t");
+    check((await p.textContent("#page-title")) === "2 / 3" && (await ref()).includes("腓立比书 4:6"), "next is the second one");
+    await p.click('[data-act="next"]');
+    await p.waitForSelector("#pr-text .t");
+    check((await p.textContent("#page-title")) === "3 / 3" && (await ref()).includes("以赛亚书 41:10") && (await p.textContent('[data-act="next"]')) === "完成", "and the last is the newest");
+    await p.click('[data-act="next"]');
+    await p.waitForSelector("#pr-filter");
+
+    // Passages I add keep the day they were added; sort 加入：新到旧
     await p.click('[data-show="all"]');
+    for (const ref of ["诗46:1", "罗8:28"]) {
+      await p.fill("#pr-ref", ref);
+      await p.press("#pr-ref", "Enter");
+      await p.waitForTimeout(250);
+    }
+    const added = await p.evaluate(() => JSON.parse(localStorage.getItem("bible.pray")).added);
+    check(added["anxiety|18.46.1"] > 0 && added["anxiety|44.8.28"] >= added["anxiety|18.46.1"], "the times are kept");
+    await p.waitForSelector('.pr-v[data-k="7"]');
+    check((await p.textContent('.pr-v[data-k="7"] .pr-tag')) === "我加的 · 今天", "我加的 · 今天");
+    await p.selectOption("#pr-sort", "addNew");
+    check((await shown()).join() === "7,6,0,1,2,3,4,5", "加入 新到旧: " + (await shown()).join());
+    await p.selectOption("#pr-sort", "addOld");
+    check((await shown()).join() === "0,1,2,3,4,5,6,7", "加入 旧到新: " + (await shown()).join());
+    await p.selectOption("#pr-sort", "addNew");
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await p.waitForTimeout(300);
+    await shot("q4-added.png");
+
     await p.selectOption("#pr-sort", "order");
-    check((await shown()).join() === "0,1,2,3,4,5", "全部 + 原本顺序 shows the topic as before");
+    check((await shown()).join() === "0,1,2,3,4,5,6,7", "全部 + 原本顺序 shows the topic as before");
     check(!errors.length, "no JS errors " + JSON.stringify(errors));
   } finally {
     await b.close();

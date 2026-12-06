@@ -281,4 +281,6 @@ export default {
   "pray.s.order": "Original order",
   "pray.s.noteNew": "Notes: newest first",
   "pray.s.noteOld": "Notes: oldest first",
+  "pray.s.addNew": "Added: newest first",
+  "pray.s.addOld": "Added: oldest first",
 };

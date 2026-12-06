@@ -3,6 +3,23 @@
 // once, and Settings → "What's new" lists them all (whatsnew.js).
 export const RELEASES = [
   {
+    v: "1.15.0", date: "2026-12-06",
+    notes: {
+      zh: [
+        "「逐段默念」会跟着筛选和排序走：例如选了「有小记」，就只念有小记的那几段，顺序和页面上一样",
+        "加进祷告主题的经文会记下加入的日期，卡片上显示「我加的 · 今天」；排序多了「加入：新到旧」和「加入：旧到新」（主题原本的经文算最早）",
+      ],
+      zht: [
+        "「逐段默念」會跟著篩選和排序走：例如選了「有小記」，就只念有小記的那幾段，順序和頁面上一樣",
+        "加進禱告主題的經文會記下加入的日期，卡片上顯示「我加的 · 今天」；排序多了「加入：新到舊」和「加入：舊到新」（主題原本的經文算最早）",
+      ],
+      en: [
+        "Pray through now follows the filter and sort: pick “With notes” and it goes through just those passages, in the order on the page",
+        "Passages you add to a prayer topic now keep the day they were added (“Added by you · Today”), and you can sort by it: “Added: newest first” or “oldest first” (the topic's own passages count as the oldest)",
+      ],
+    },
+  },
+  {
     v: "1.14.0", date: "2026-12-06",
     notes: {
       zh: [

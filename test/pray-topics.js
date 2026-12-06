@@ -138,7 +138,7 @@ const check = (ok, msg) => { console.log((ok ? "ok   " : "FAIL ") + msg); if (!o
     await p.click('[data-nav="pray"]');
     await p.click('[data-topic="healing"]');
     await p.waitForSelector("#pr-mine .pr-v");
-    check((await p.textContent("#pr-mine .pr-tag")) === "我加的", "医治 shows the added passage with 我加的");
+    check((await p.textContent("#pr-mine .pr-tag")) === "我加的 · 今天", "医治 shows the added passage with 我加的");
     check((await p.$$("#pr-list .pr-rm")).length === 0, "built-in passages can't be removed");
     await p.click("#pr-mine [data-rm]");
     await p.waitForTimeout(200);
