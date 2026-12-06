@@ -27,7 +27,9 @@ export const intros = () => (current === "zht" ? INTRO_ZHT : INTRO_ZHS);
 
 /** Translate a key, filling {placeholders} from vars. */
 export function t(key, vars) {
-  let s = STRINGS[current][key] ?? zhs[key] ?? key;
+  // A language can give the singular as "key.one" (English: 1 passage, 2 passages).
+  const one = vars?.n === 1 ? STRINGS[current][key + ".one"] : undefined;
+  let s = one ?? STRINGS[current][key] ?? zhs[key] ?? key;
   if (vars) s = s.replace(/\{(\w+)\}/g, (_, k) => (k in vars ? vars[k] : `{${k}}`));
   return s;
 }

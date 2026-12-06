@@ -203,7 +203,7 @@ export function importBackup(data) {
   mergePray(data.pray);
   const seen = new Set(state.history.map((h) => h.t));
   const history = Array.isArray(data.history) ? data.history.filter((h) => isObj(h) && okPlace(h.b, h.c, h.v) && okTime(h.t) &&
-    (h.p === undefined || (typeof h.p === "string" && /^\w{1,20}$/.test(h.p) && nat(h.k + 1, 50) && nat(h.to, 200)))) : [];
+    (h.p === undefined || (typeof h.p === "string" && /^\w{1,20}$/.test(h.p) && nat(h.k + 1, 500) && nat(h.to, 200)))) : [];
   state.history = [...state.history, ...history.filter((h) => !seen.has(h.t))]
     .sort((a, b) => b.t - a.t)
     .slice(0, MAX_HISTORY);
