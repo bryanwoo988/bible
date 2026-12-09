@@ -107,7 +107,12 @@ async function render({ scrollTo, flash } = {}) {
   const zhTitle = `<div class="zh">${esc(chapterTitle(b, c))}</div>`;
   const enTitle = `<div class="en">${esc(book.en)} ${c}</div>`;
   const html = [`<header class="chapter-title${isEn() ? " en-first" : ""}">${isEn() ? enTitle + zhTitle : zhTitle + enTitle}</header>`];
-  for (let v = 1; v <= count; v++) html.push(verseHTML(b, c, v, zh?.[v - 1], en ? en[v - 1] : undefined));
+  chapterRanges = { b, c, list: Object.values(state.ranges).filter((r) => r.b === b && r.c === c) };
+  try {
+    for (let v = 1; v <= count; v++) html.push(verseHTML(b, c, v, zh?.[v - 1], en ? en[v - 1] : undefined));
+  } finally {
+    chapterRanges = null;
+  }
   html.push(`<div class="chapter-end">
     ${b || c > 1 ? `<button data-go="prev">${t("prevChapter")}</button>` : ""}
     ${b < 65 || c < book.chapters ? `<button data-go="next">${t("nextChapter")}</button>` : ""}
@@ -173,9 +178,12 @@ const verFamily = (lang) => {
 };
 
 /** Verse text as HTML with highlight/underline/note spans for any partial marks. */
+// While a chapter is being drawn: its word marks, picked once instead of once per verse.
+let chapterRanges = null;
 function markedHTML(b, c, v, lang, text, hideNotes = false) {
   const fam = verFamily(lang);
-  const list = Object.values(state.ranges)
+  const pool = chapterRanges?.b === b && chapterRanges.c === c ? chapterRanges.list : Object.values(state.ranges);
+  const list = pool
     .filter((r) => r.b === b && r.c === c && r.v === v && r.lang === lang && r.ver === fam && r.s < r.e && r.e <= text.length)
     .sort((a, z) => a.t - z.t);
   // The 和合本's own notes "（注：…）" stay in the text (so offsets match the reader) but hidden.
@@ -237,12 +245,25 @@ function selectionPieces() {
   return pieces;
 }
 
+const pieceOrder = (a, z) => a.b - z.b || a.c - z.c || a.v - z.v || (a.lang === z.lang ? 0 : a.lang === "zh" ? -1 : 1) || a.s - z.s;
 const groupPieces = (g) =>
   Object.entries(state.ranges)
     .filter(([, r]) => r.g === g)
     .map(([id, r]) => ({ id, ...r }))
-    .sort((a, z) => a.b - z.b || a.c - z.c || a.v - z.v || (a.lang === z.lang ? 0 : a.lang === "zh" ? -1 : 1) || a.s - z.s);
+    .sort(pieceOrder);
 const groupQuote = (g) => groupPieces(g).map((p) => p.q).join(" … ");
+/** Every group's pieces and quote from one pass over the marks: lists ask about hundreds of
+ *  groups, and asking groupPieces for each would go through every mark each time. */
+function groupIndex() {
+  const m = new Map();
+  for (const [id, r] of Object.entries(state.ranges)) {
+    if (!m.has(r.g)) m.set(r.g, []);
+    m.get(r.g).push({ id, ...r });
+  }
+  for (const list of m.values()) list.sort(pieceOrder);
+  const pieces = (g) => m.get(g) || [];
+  return { pieces, quote: (g) => pieces(g).map((p) => p.q).join(" … ") };
+}
 
 function addPieces(pieces, props) {
   const g = newId();
@@ -2165,8 +2186,9 @@ async function passageData(r, { notes = false } = {}) {
 function passNotesHTML(r) {
   const inside = (p) => p.b === r.b && p.c === r.c && p.v >= r.v && p.v <= r.to;
   const box = (attr, head, text) => `<button class="pr-note" ${attr}>${ICON.note}<span><span class="pr-note-h">${head}</span><span class="pr-note-t">${esc(text)}</span></span></button>`;
-  const words = Object.entries(state.rnotes).filter(([g]) => groupPieces(g).some(inside))
-    .map(([g, n]) => ({ t: n.t, html: box(`data-rnote="${g}"`, `「${esc(groupQuote(g))}」 · ${shortDay(n.t)}`, n.text) }));
+  const gi = groupIndex();
+  const words = Object.entries(state.rnotes).filter(([g]) => gi.pieces(g).some(inside))
+    .map(([g, n]) => ({ t: n.t, html: box(`data-rnote="${g}"`, `「${esc(gi.quote(g))}」 · ${shortDay(n.t)}`, n.text) }));
   const verses = [];
   for (let v = r.v; v <= r.to; v++) {
     const n = state.notes[vkey(r.b, r.c, v)];
@@ -2756,15 +2778,16 @@ async function drawFound(list, q) {
   const hl = (s) => highlightHTML(s, re);
   const refs = (b, c, v) => `${refText(b, c, v)} ${otherRef(b, c, v)}`;
   const notes = [], marks = [], prays = [], folders = [];
+  const gi = groupIndex();
   for (const [k, n] of Object.entries(state.notes)) {
     const { b, c, v } = parseKey(k);
     if (has(n.text, refs(b, c, v))) notes.push({ t: n.t, html: `<button class="main" data-open="${k}" style="text-align:left">
       <div class="ref">${hl(refText(b, c, v))} <span class="hint">· ${fmtDate(n.t)}</span></div><div class="sub note">${hl(n.text)}</div></button>` });
   }
   for (const [g, n] of Object.entries(state.rnotes)) {
-    const first = groupPieces(g)[0];
+    const first = gi.pieces(g)[0];
     if (!first) continue;
-    const quote = groupQuote(g);
+    const quote = gi.quote(g);
     if (has(n.text, quote, refs(first.b, first.c, first.v))) notes.push({ t: n.t, html: `<button class="main" data-open="${vkey(first.b, first.c, first.v)}" style="text-align:left">
       <div class="ref">${hl(refText(first.b, first.c, first.v))} <span class="hint">· ${fmtDate(n.t)}</span></div>
       <div class="sub quote">${hl(quote)}</div><div class="sub note">${hl(n.text)}</div></button>` });
@@ -2785,7 +2808,7 @@ async function drawFound(list, q) {
   const groups = new Map();
   for (const r of Object.values(state.ranges)) if ((r.hl || r.ul) && !groups.has(r.g)) groups.set(r.g, r);
   for (const [g, r] of groups) {
-    const quote = groupQuote(g);
+    const quote = gi.quote(g);
     if (has(quote, refs(r.b, r.c, r.v))) marks.push({ t: r.t, html: `${dot(r)}<button class="main" data-open="${vkey(r.b, r.c, r.v)}" style="text-align:left">
       <div class="ref">${hl(refText(r.b, r.c, r.v))}</div><div class="sub quote">${hl(quote)}</div></button>` });
   }
@@ -2850,7 +2873,9 @@ async function fillSnippets(list) {
     const { b, c, v } = parseKey(el.dataset.snippet);
     try {
       const ch = await getChapter(state.settings.zh, b, c);
-      el.textContent = ch?.[v - 1] || "";
+      const text = ch?.[v - 1];
+      // 和合本 joins some verses into the one before: say so instead of showing nothing
+      el.textContent = text ? stripNotes(text) : text === "" ? t("merged") : "";
     } catch {}
   }
 }
@@ -3348,11 +3373,12 @@ async function fillItemTexts(list) {
 }
 
 function drawNotes(list) {
+  const gi = groupIndex();
   const items = [
     ...Object.entries(state.notes).map(([k, n]) => ({ k, del: `note|${k}`, ...n, ...parseKey(k) })),
     ...Object.entries(state.rnotes).map(([g, n]) => {
-      const first = groupPieces(g)[0];
-      return first && { k: vkey(first.b, first.c, first.v), del: `rnote|${g}`, quote: groupQuote(g), ...n, b: first.b, c: first.c, v: first.v };
+      const first = gi.pieces(g)[0];
+      return first && { k: vkey(first.b, first.c, first.v), del: `rnote|${g}`, quote: gi.quote(g), ...n, b: first.b, c: first.c, v: first.v };
     }).filter(Boolean),
     ...Object.entries(state.pray.notes).map(([key, n]) => {
       const [id, item] = key.split("|");
@@ -3373,6 +3399,7 @@ function drawNotes(list) {
 }
 
 function drawMarks(list) {
+  const gi = groupIndex();
   const groups = new Map();
   for (const r of Object.values(state.ranges)) {
     if (!r.hl && !r.ul) continue;
@@ -3380,7 +3407,7 @@ function drawMarks(list) {
   }
   const items = [
     ...Object.entries(state.marks).map(([k, m]) => ({ k, del: `mark|${k}`, hl: m.hl, ul: m.ul, t: m.t || 0, snippet: true, ...parseKey(k) })),
-    ...[...groups].map(([g, r]) => ({ k: vkey(r.b, r.c, r.v), del: `rmark|${g}`, hl: r.hl, ul: r.ul, t: r.t, quote: groupQuote(g), b: r.b, c: r.c, v: r.v })),
+    ...[...groups].map(([g, r]) => ({ k: vkey(r.b, r.c, r.v), del: `rmark|${g}`, hl: r.hl, ul: r.ul, t: r.t, quote: gi.quote(g), b: r.b, c: r.c, v: r.v })),
   ].sort((a, z) => z.t - a.t);
   if (!items.length) return (list.innerHTML = emptyState(t("empty.marks")));
   list.innerHTML = `<ul class="list">${items.map((m) => {
@@ -3431,12 +3458,19 @@ function drawHistory(list) {
   };
 }
 
+// Making a date formatter is slow (the history list needs hundreds): one per language and style.
+const fmtCache = new Map();
+const dateFmt = (opts) => {
+  const key = uiLang() + JSON.stringify(opts);
+  if (!fmtCache.has(key)) fmtCache.set(key, new Intl.DateTimeFormat(LOCALE[uiLang()], opts));
+  return fmtCache.get(key);
+};
 function fmtDay(ts) {
   const d = new Date(ts);
   const today = new Date();
   const yest = new Date(Date.now() - 864e5);
   const same = (a, z) => a.toDateString() === z.toDateString();
-  const label = new Intl.DateTimeFormat(LOCALE[uiLang()], { year: "numeric", month: "long", day: "numeric", weekday: "long" }).format(d);
+  const label = dateFmt({ year: "numeric", month: "long", day: "numeric", weekday: "long" }).format(d);
   if (same(d, today)) return `${t("today")} · ${label}`;
   if (same(d, yest)) return `${t("yesterday")} · ${label}`;
   return label;
@@ -3448,7 +3482,7 @@ function shortDay(ts) {
   if (same(new Date())) return t("today");
   if (same(new Date(Date.now() - 864e5))) return t("yesterday");
   const opts = { month: "short", day: "numeric", ...(d.getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}) };
-  return new Intl.DateTimeFormat(LOCALE[uiLang()], opts).format(d);
+  return dateFmt(opts).format(d);
 }
 const pad = (n) => String(n).padStart(2, "0");
 const fmtTime = (ts) => { const d = new Date(ts); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
@@ -3915,7 +3949,9 @@ function toolbarSettings(body) {
 
 function accountClicks(body) {
   askSignOut = false;
-  if (!account()) loadFirebase().catch(() => {}); // ready before the tap, so Google's window may open
+  // Ready before the tap, so Google's window may open; after the page is on screen,
+  // so the 700 KB of Firebase does not hold up showing Settings.
+  if (!account()) setTimeout(() => view === "settings" && !account() && loadFirebase().catch(() => {}), 500);
   // On the account box, which is new each time Settings opens (the page body is not:
   // a listener there would be added again on every visit and run once per visit).
   $("#acct-box", body).addEventListener("click", async (e) => {
