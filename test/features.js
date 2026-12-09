@@ -258,6 +258,23 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     await wait(300);
     check(((await local("history")) || []).length === 0, "history cleared");
 
+    // ---- Opening pages again and again does not pile up handlers ----
+    const cdp = await ctx.newCDPSession(p);
+    await cdp.send("Performance.enable");
+    const listeners = async () => {
+      await cdp.send("HeapProfiler.collectGarbage");
+      await wait(200);
+      return (await cdp.send("Performance.getMetrics")).metrics.find((x) => x.name === "JSEventListeners").value;
+    };
+    const round = async () => {
+      for (const nav of ["settings", "me", "pray", "settings", "bible"]) { await p.click(`[data-nav="${nav}"]`); await wait(80); }
+    };
+    await round();
+    const l0 = await listeners();
+    for (let i = 0; i < 6; i++) await round();
+    const l1 = await listeners();
+    check(l1 - l0 <= 2, `pages opened 30 times: listeners ${l0} → ${l1}`);
+
     check(!errors.length, "no JS errors " + JSON.stringify(errors));
   } finally {
     await b.close();

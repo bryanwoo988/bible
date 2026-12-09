@@ -1217,3 +1217,5 @@ body:has(#me-q:focus) .lib-dock { display: none; }
 .tb-sw b::after { content: ""; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); transition: transform .2s; }
 .tb-sw[aria-checked="true"] b { background: var(--accent); }
 .tb-sw[aria-checked="true"] b::after { transform: translateX(18px); }
+/* Long lists on 我的 (hundreds of marks, a year of history): rows off screen are not laid out until scrolled to */
+#lib-list .list > li { content-visibility: auto; contain-intrinsic-size: auto 64px; }
