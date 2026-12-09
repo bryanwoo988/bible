@@ -6,9 +6,12 @@
 const PREFIX = "bible-";
 // Must be "v" + the app version at the top of js/releases.js: the open app compares
 // the two to tell whether a newly installed worker is a newer version than itself.
-const VERSION = "v1.18.1";
+const VERSION = "v1.18.2";
 const SHELL = `${PREFIX}shell-${VERSION}`;
 const DATA = `${PREFIX}data-v1`; // bump only when the text files change
+// Firebase (only loaded for people who sign in) is kept across app updates instead of
+// being downloaded again with every version. Bump when the files in vendor/ change.
+const VENDOR = `${PREFIX}vendor-firebase-13.4`;
 // Names used before the prefix (up to shell-v11 / data-v1). Nobody else on
 // the origin uses them; the downloaded text is moved over, not fetched again.
 const LEGACY_SHELL = /^shell-v\d+$/;
@@ -69,7 +72,7 @@ self.addEventListener("activate", (e) => {
   e.waitUntil((async () => {
     const keys = await caches.keys();
     await moveLegacyData(keys);
-    const old = keys.filter((k) => (k.startsWith(PREFIX) && k !== SHELL && k !== DATA) || LEGACY_SHELL.test(k));
+    const old = keys.filter((k) => (k.startsWith(PREFIX) && ![SHELL, DATA, VENDOR].includes(k)) || LEGACY_SHELL.test(k));
     await Promise.all(old.map((k) => caches.delete(k)));
     await self.clients.claim();
   })());
@@ -79,10 +82,11 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
 
-  // Bible text never changes: cache first.
-  if (url.pathname.includes("/data/")) {
+  // Bible text and Firebase never change under the same name: cache first, kept across updates.
+  const keep = url.pathname.includes("/data/") ? DATA : url.pathname.includes("/vendor/") ? VENDOR : null;
+  if (keep) {
     e.respondWith(
-      caches.open(DATA).then(async (cache) => {
+      caches.open(keep).then(async (cache) => {
         const hit = await cache.match(e.request);
         if (hit) return hit;
         const res = await fetch(e.request);

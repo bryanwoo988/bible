@@ -3219,7 +3219,10 @@ function openFolder(id) {
   let press = null, pressed = false;
   // The click that ends a long press may never come (its row was redrawn), so a
   // new touch anywhere forgets it.
-  body.addEventListener("pointerdown", () => (pressed = false), true);
+  // (Swapped, not added: the page body stays the same from page to page.)
+  if (body._forgetPress) body.removeEventListener("pointerdown", body._forgetPress, true);
+  body._forgetPress = () => (pressed = false);
+  body.addEventListener("pointerdown", body._forgetPress, true);
   ul.addEventListener("pointerdown", (e) => {
     const li = e.target.closest("li[data-id]");
     if (!li || selecting || e.target.closest(".drag, .del")) return;
@@ -3913,7 +3916,9 @@ function toolbarSettings(body) {
 function accountClicks(body) {
   askSignOut = false;
   if (!account()) loadFirebase().catch(() => {}); // ready before the tap, so Google's window may open
-  body.addEventListener("click", async (e) => {
+  // On the account box, which is new each time Settings opens (the page body is not:
+  // a listener there would be added again on every visit and run once per visit).
+  $("#acct-box", body).addEventListener("click", async (e) => {
     const btn = e.target.closest("#g-signin, #sync-now, #sign-out, #out-no, #out-yes");
     if (!btn) return;
     if (btn.id === "g-signin") {

@@ -3,6 +3,26 @@
 // once, and Settings → "What's new" lists them all (whatsnew.js).
 export const RELEASES = [
   {
+    v: "1.18.2", date: "2026-12-09",
+    notes: {
+      zh: [
+        "修正：多次打开「设定」后，按一次「立即同步」或「登出」会重复执行好几次，现在只执行一次",
+        "打开 App 后不再每次重新读取已存好的全部经文，只下载还没存的部分，更省电、更省内存",
+        "已登录的人：更新 App 后不用再重新下载同步用的程序",
+      ],
+      zht: [
+        "修正：多次打開「設定」後，按一次「立即同步」或「登出」會重複執行好幾次，現在只執行一次",
+        "打開 App 後不再每次重新讀取已存好的全部經文，只下載還沒存的部分，更省電、更省記憶體",
+        "已登入的人：更新 App 後不用再重新下載同步用的程式",
+      ],
+      en: [
+        "Fixed: after opening Settings several times, one tap on “Sync now” or “Sign out” ran several times; now it runs once",
+        "On opening, the app no longer reads through all the saved Bible text again; it only downloads what isn't saved yet, which saves battery and memory",
+        "Signed-in users: after an update, the sync code no longer has to download again",
+      ],
+    },
+  },
+  {
     v: "1.18.1", date: "2026-12-06",
     notes: {
       zh: [

@@ -64,9 +64,16 @@ export async function getChapter(id, book, chapter) {
 /** Warm the HTTP/service-worker cache with every book of a built-in version. */
 export async function prefetchVersion(id) {
   if (!BUILTIN.some((v) => v.id === id)) return;
+  // Only what is not saved yet, and without reading it into memory: the service
+  // worker keeps each file as it passes. (Without Cache Storage, nothing to warm.)
+  if (!self.caches) return;
   for (let b = 0; b < 66; b++) {
+    const url = new URL(`data/${id}/${b + 1}.json`, location.href).href;
     try {
-      await getBook(id, b);
+      if (await caches.match(url)) continue;
+      const r = await fetch(url);
+      if (!r.ok) return;
+      await r.arrayBuffer();
     } catch {
       return;
     }
