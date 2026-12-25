@@ -174,6 +174,12 @@ Thank you`;
     await p.click("#tt-text");
     await fmt("tidy");
     await wait(600);
+    check(await p.isVisible("#toast button"), "with 撤销");
+    await p.click('[data-nav="me"]');
+    check(!(await p.isVisible("#toast")), "leaving takes the message away");
+    await p.click('[data-testi="old"]');
+    await p.click("#tt-edit");
+    await p.click("#tt-text");
     check((await p.evaluate(() => JSON.parse(localStorage.getItem("bible.testi")).old.text)) === TIDY, "整理段落 puts right one written before");
     // ---- The keyboard is up (iPhone: only the visual viewport gets smaller) ----
     await p.evaluate(() => {
@@ -193,8 +199,6 @@ Thank you`;
     await key("ArrowUp");
     await shot("r2-write.png");
     await p.click("#tt-done");
-    check(!(await p.isVisible("#toast")) && (await p.evaluate(() => document.querySelector("#toast").style.bottom || "")) !== undefined, "the editor's message goes with it");
-    await wait(100);
     check((await p.evaluate(() => document.querySelector("#toast").style.bottom)) === "", "later messages are back in their usual place");
     await shot("r3-read.png");
     check(!errors.length, "no JS errors", errors);

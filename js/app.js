@@ -1452,6 +1452,7 @@ const NAV_OF = { reader: "bible", books: "bible", chapters: "bible", pray: "pray
 const CHEVRON = '<svg viewBox="0 0 24 24" class="chev-r"><path d="M9 6l6 6-6 6"/></svg>';
 
 function openPage(name, title, html, { back = null, actions = "" } = {}) {
+  leaveWriter();
   prayStop();
   prayCtx = null;
   pageRedraw = null;
@@ -1492,6 +1493,7 @@ let here = null; // [page, ...args] of the open page, to reopen it after an upda
 let pageGen = 0; // bumped whenever a page opens, so late async work can tell it is stale
 
 function showReader() {
+  leaveWriter();
   prayStop();
   prayCtx = null;
   pageRedraw = null;
@@ -3515,7 +3517,15 @@ const FMT_ICON = {
   quote: '<svg viewBox="0 0 24 24"><path d="M5 5v14M10 7h10M10 12h10M10 17h7"/></svg>',
   tidy: '<svg viewBox="0 0 24 24"><path d="M4 6h16M4 10h16M4 14h16M4 18h9"/></svg>',
 };
-let writer = null; // the open testimony editor { ed, text, bar }
+let writer = null; // the open testimony editor { ed, text, bar, told: its 撤销 message is showing }
+
+/** Another page: the editor's 撤销 message goes with it. */
+function leaveWriter() {
+  if (!writer) return;
+  if (writer.told) $("#toast").hidden = true;
+  $("#toast").style.bottom = "";
+  writer = null;
+}
 
 /** While writing, the format buttons sit right on top of the keyboard. */
 function placeBar() {
@@ -3532,7 +3542,7 @@ function placeBar() {
   const kb = on && !!vv && vv.scale < 1.1 && full - vv.height > 120;
   bar.classList.toggle("kb", kb);
   bar.style.top = kb ? `${Math.round(vv.offsetTop + vv.height - bar.offsetHeight)}px` : "";
-  $("#toast").style.bottom = kb ? `${Math.round(full - vv.offsetTop - vv.height + bar.offsetHeight + 12)}px` : ""; // not behind the keyboard
+  $("#toast").style.bottom = on ? `${Math.round(full - bar.getBoundingClientRect().top + 12)}px` : ""; // not behind the keyboard or the buttons
   if (!on) return;
   // Keep the line being written above the buttons
   const s = getSelection();
@@ -3556,7 +3566,7 @@ function openTesti(id, { edit = false, from = "me" } = {}) {
   const blank = { title: "", text: "", day: today(), refs: [], t: 0 };
   let draft = blank; // what the page shows while nothing is stored
   const cur = () => state.testi[id] || draft;
-  const leave = () => { flushTesti(); $("#toast").hidden = true; from === "reader" ? showReader() : openMePage(); };
+  const leave = () => { flushTesti(); from === "reader" ? showReader() : openMePage(); };
   const body = openPage("me", t("lib.testi"), edit ? `<div class="tt-edit">
       <input class="tt-title" id="tt-title" placeholder="${t("testi.titlePh")}" maxlength="120" autocomplete="off" enterkeyhint="next">
       <label class="tt-date"><span id="tt-day"></span>${ICON.chevronDown}<input type="date" id="tt-dayin" aria-label="${t("testi.date")}"></label>
@@ -3626,7 +3636,10 @@ function openTesti(id, { edit = false, from = "me" } = {}) {
         }
         placeBar();
       },
-      onTidied: (did) => (did ? toast(t("fmt.tidied"), { ms: 4000, action: t("undo"), onAction: () => text.isConnected && ed.run("undo") }) : toast(t("fmt.neat"))),
+      onTidied: (did) => {
+        writer.told = did;
+        did ? toast(t("fmt.tidied"), { ms: 4000, action: t("undo"), onAction: () => ed.run("undo") }) : toast(t("fmt.neat"));
+      },
     });
     writer = { ed, text, bar };
     bar.onmousedown = (e) => e.target.closest("[data-fmt]") && e.preventDefault(); // the cursor stays in the words
@@ -3656,7 +3669,6 @@ function openTesti(id, { edit = false, from = "me" } = {}) {
     dayIn.onclick = () => { try { dayIn.showPicker?.(); } catch {} };
     $("#tt-done").onclick = () => {
       flushTesti();
-      $("#toast").hidden = true; // (its 撤销 belongs to the editor)
       state.testi[id] ? openTesti(id, { from }) : leave();
     };
     pageRedraw = () => { fill(); drawLinks(); };
