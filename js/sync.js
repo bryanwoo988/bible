@@ -17,7 +17,7 @@ const CONFIG = {
   appId: "1:595445072934:web:10fac6a7ad83f6b122d2e7",
 };
 
-export const SYNC_KEYS = ["marks", "ranges", "rnotes", "notes", "folders", "pray", "history"];
+export const SYNC_KEYS = ["marks", "ranges", "rnotes", "notes", "folders", "pray", "testi", "history"];
 const ACCOUNT = "bible.account"; // { uid, name, email, photo } of who is signed in, for a quick start
 const BASE = "bible.syncBase"; // { uid, data: { key: value at the last sync } }
 
@@ -387,6 +387,9 @@ function shape(key, v) {
       added: isObj(v.added) ? v.added : {},
     };
   }
+  if (key === "testi") {
+    return Object.fromEntries(Object.entries(isObj(v) ? v : {}).filter(([, x]) => isObj(x) && typeof x.text === "string" && Array.isArray(x.refs)));
+  }
   return isObj(v) ? v : {};
 }
 
@@ -443,6 +446,18 @@ function mergeById(L, B, R) {
   });
 }
 
+/** One testimony changed on both sides: each part on its own (the words here, a verse
+ *  linked there); the same part changed twice keeps the newer. */
+function mergeTesti(l, r, b) {
+  if (!l || !r) return l || r;
+  const out = {};
+  const [newer, older] = pick(l, r) === l ? [l, r] : [r, l];
+  for (const f of new Set([...Object.keys(newer), ...Object.keys(older)])) {
+    out[f] = f === "refs" ? mergeList(l.refs, b?.refs, r.refs) : f === "t" ? newer.t : three(l[f], b?.[f], r[f], () => newer[f]);
+  }
+  return out;
+}
+
 /** Reading history: entries are told apart by their time. */
 function mergeHistory(L, B, R) {
   const id = (h) => `${h.t}|${h.p || ""}`;
@@ -463,6 +478,7 @@ export function merge(key, L, B, R) {
   B = shape(key, clone(B));
   R = shape(key, clone(R));
   if (key === "history") return mergeHistory(L, B, R);
+  if (key === "testi") return mergeDict(L, B, R, mergeTesti);
   if (key === "folders") {
     const out = mergeById(L, B, R);
     const i = out.findIndex((f) => f.id === "inbox");

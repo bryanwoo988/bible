@@ -3,6 +3,32 @@
 // once, and Settings → "What's new" lists them all (whatsnew.js).
 export const RELEASES = [
   {
+    v: "1.19.0", date: "2026-12-25",
+    notes: {
+      zh: [
+        "新功能：「我的」多了「见证」，想到什么就直接写，不用先选经文，边写边自动保存；标题可以不填，日期可以改成当时的日子",
+        "过后随时按「连接经文」：输入「诗 23:4」或几个字，或从圣经目录、收藏、画线里选，一篇可以连接多节",
+        "读圣经时，连接过见证的经文旁边会有一个心形图标，点一下就打开那篇见证",
+        "见证可以连同经文一起分享成文字，也会同步、备份，并能在「我的」搜索到",
+        "修正：「我的」的搜索框按退格删不掉字、用键盘打英文打不进去",
+      ],
+      zht: [
+        "新功能：「我的」多了「見證」，想到什麼就直接寫，不用先選經文，邊寫邊自動儲存；標題可以不填，日期可以改成當時的日子",
+        "過後隨時按「連結經文」：輸入「詩 23:4」或幾個字，或從聖經目錄、收藏、畫線裡選，一篇可以連結多節",
+        "讀聖經時，連結過見證的經文旁邊會有一個心形圖示，點一下就打開那篇見證",
+        "見證可以連同經文一起分享成文字，也會同步、備份，並能在「我的」搜尋到",
+        "修正：「我的」的搜尋框按退格刪不掉字、用鍵盤打英文打不進去",
+      ],
+      en: [
+        "New: Testimony on the Mine page. Just write, no verse needed first; it saves as you type. The title is optional and the date can be set to when it happened",
+        "Link verses whenever you like: type “Psalm 23:4” or a few words, or pick from the Bible, your saved passages or highlights. One testimony can have several",
+        "While reading, a heart beside a verse shows it is linked to a testimony; tap it to open the testimony",
+        "Share a testimony as text together with its verses. Testimonies are also synced, backed up and found by the search on Mine",
+        "Fixed: in the search box on Mine, backspace and typed letters did not work",
+      ],
+    },
+  },
+  {
     v: "1.18.2", date: "2026-12-09",
     notes: {
       zh: [
