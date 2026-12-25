@@ -33,7 +33,7 @@ Firebase project `bible-988` (its own project, separate from other apps; config 
 
 ## Releasing an update
 
-Add an entry at the top of `js/releases.js` (version, date, and what changed in 简体 / 繁體 / English) and set `VERSION` in `sw.js` to `"v"` + that version (e.g. `v1.9.0`): the open app compares the two to know a newer version has arrived. New versions go in by themselves: at once when the app is opened or brought back, quietly in the background, or from an "update" bar while it is in use (never over a note being written, a selection or read-aloud). Settings → the version card shows the version and checks for a new one when tapped. After the update, the app shows the new entries once, and Settings → 更新记录 lists them all (`whatsnew.js`, shared by all of Bryan Woo's apps).
+Add an entry at the top of `js/releases.js` (version, date, and what changed in 简体 / 繁體 / English) and set `VERSION` in `sw.js` to `"v"` + that version (e.g. `v1.9.0`): the open app compares the two to know a newer version has arrived. Last of all run `node tools/stamp.js`, which writes every file's fingerprint into `sw.js`: a phone puts a new version in only when all its files match, so versions are never mixed. New versions go in by themselves: at once when the app is opened or brought back, quietly in the background, or from an "update" bar while it is in use (never over a note being written, a selection or read-aloud). Settings → the version card shows the version and checks for a new one when tapped. After the update, the app shows the new entries once, and Settings → 更新记录 lists them all (`whatsnew.js`, shared by all of Bryan Woo's apps).
 
 ## Development
 

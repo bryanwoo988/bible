@@ -6,6 +6,11 @@ words for users, in every language the app supports. After the update the app
 shows these notes once ("what's new" sheet: version, date, changes), and the
 About/Settings screen shows the current version and the full history.
 
+Then, as the very last step before committing, run `node tools/stamp.js`: it writes
+each app file's fingerprint into `sw.js`. Phones refuse a version whose files do not
+match, so a release without it (or with a file edited afterwards) never reaches users.
+New app files must be listed in `SHELL_FILES` in `sw.js` first.
+
 Version numbers: bug fixes bump the last digit, new features the middle one.
 
 Shared standard for all of Bryan Woo's apps (including new ones):

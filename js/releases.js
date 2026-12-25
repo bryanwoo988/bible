@@ -3,6 +3,14 @@
 // once, and Settings → "What's new" lists them all (whatsnew.js).
 export const RELEASES = [
   {
+    v: "1.20.1", date: "2026-12-26",
+    notes: {
+      zh: ["修正：更新后有时新旧版本混在一起，见证的输入框变得很小、段落挤在一起、看不到工具列。现在每个文件都核对过，才会换成新版本"],
+      zht: ["修正：更新後有時新舊版本混在一起，見證的輸入框變得很小、段落擠在一起、看不到工具列。現在每個檔案都核對過，才會換成新版本"],
+      en: ["Fixed: after an update, old and new parts of the app could be mixed, so a testimony’s text box was tiny, its paragraphs ran together and the toolbar was missing. Every file is now checked before a new version goes in"],
+    },
+  },
+  {
     v: "1.20.0", date: "2026-12-26",
     notes: {
       zh: [
