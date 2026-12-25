@@ -6,7 +6,7 @@
 const PREFIX = "bible-";
 // Must be "v" + the app version at the top of js/releases.js: the open app compares
 // the two to tell whether a newly installed worker is a newer version than itself.
-const VERSION = "v1.18.2";
+const VERSION = "v1.19.0";
 const SHELL = `${PREFIX}shell-${VERSION}`;
 const DATA = `${PREFIX}data-v1`; // bump only when the text files change
 // Firebase (only loaded for people who sign in) is kept across app updates instead of

@@ -19,6 +19,8 @@ def convert(src, dst, config):
     if lines[0].startswith("//"):
         lines = lines[1:]
     out = HEADER + OpenCC(config).convert("\n".join(lines)).replace("臺灣", "台灣").replace("賬號", "帳號").replace("退出登入", "登出").replace("這臺", "這台").replace("工具欄", "工具列")
+    # Linking a verse is 連結; OpenCC's 連線 is a network connection.
+    out = "\n".join(l.replace("連線", "連結") if "testi." in l.split(":")[0] or l.startswith('  "empty.testi"') else l for l in out.split("\n"))
     with open(os.path.join(ROOT, dst), "w", encoding="utf-8") as fh:
         fh.write(out)
 

@@ -26,6 +26,9 @@ const ICON = {
   drag: '<svg viewBox="0 0 24 24"><path d="M5 8h14M5 12h14M5 16h14"/></svg>',
   sort: '<svg viewBox="0 0 24 24"><path d="M7 4v16m-3-3 3 3 3-3M17 20V4m-3 3 3-3 3 3"/></svg>',
   more: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>',
+  heart: '<svg viewBox="0 0 24 24"><path d="M12 20.5C7 16.5 3.5 13.3 3.5 9.4A4.6 4.6 0 0 1 12 6.9a4.6 4.6 0 0 1 8.5 2.5c0 3.9-3.5 7.1-8.5 11.1z"/></svg>',
+  link: '<svg viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3A4.5 4.5 0 0 0 13 4.6l-1 1M14 10a4.5 4.5 0 0 0-6.4 0l-3 3A4.5 4.5 0 0 0 11 19.4l1-1"/></svg>',
+  share: '<svg viewBox="0 0 24 24"><path d="M12 15V4M8 7.5L12 4l4 3.5M6 11v8h12v-8"/></svg>',
   chevron: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
   chevronDown: '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>',
 };
@@ -158,7 +161,8 @@ function verseHTML(b, c, v, zh, en) {
     // it is a table row the NLT text does not have (Numbers 1-2).
     : `<span class="empty">${en === "" ? (b >= 39 ? "(Not in the earliest manuscripts)" : "(Not included in this translation's text)") : ""}</span>`;
   // The note badge sits on both lines; CSS shows it on the visible one.
-  const badge = note ? `<span class="badges"><button class="badge" data-note="${v}" aria-label="${t("act.note")}">${ICON.note}</button></span>` : "";
+  const badge = note || testiAt().has(k) ? `<span class="badges">${note ? `<button class="badge" data-note="${v}" aria-label="${t("act.note")}">${ICON.note}</button>` : ""}${
+    testiAt().has(k) ? `<button class="badge b-testi" data-tverse="${k}" aria-label="${t("lib.testi")}">${ICON.heart}</button>` : ""}</span>` : "";
   return `<div class="v" data-v="${v}" ${attrs}>
     ${savedVerses().has(k) ? `<span class="bm-ribbon" aria-label="${t("act.bookmark")}"></span>` : ""}
     <span class="vn">${v}</span>
@@ -344,6 +348,8 @@ chapterEl.addEventListener("click", (e) => {
   if (goBtn) return step(goBtn.dataset.go === "next" ? 1 : -1);
   const rnote = e.target.closest("[data-rnote]");
   if (rnote) return openRangeNote({ g: rnote.dataset.rnote });
+  const testi = e.target.closest("[data-tverse]");
+  if (testi) return openTestiAt(testi.dataset.tverse);
   const noteBtn = e.target.closest("[data-note]");
   if (noteBtn) return openNote(Number(noteBtn.dataset.note));
   const verse = e.target.closest(".v");
@@ -1395,7 +1401,7 @@ function toast(msg, { action, onAction, ms = 1800 } = {}) {
 /* Undo for deletes: take a snapshot() before deleting, then undoToast() shows
    "已删除… 撤销" for 3 seconds. 撤销 puts everything back as it was, keeping the
    same objects so pages that are open keep working. */
-const UNDO_KEYS = ["marks", "ranges", "rnotes", "notes", "folders", "pray"];
+const UNDO_KEYS = ["marks", "ranges", "rnotes", "notes", "folders", "pray", "testi"];
 const snapshot = () => JSON.stringify(UNDO_KEYS.map((k) => state[k]));
 const putBackDict = (obj, saved) => {
   for (const k of Object.keys(obj)) delete obj[k];
@@ -1411,7 +1417,7 @@ function undoToast(msg, snap, redraw) {
     ms: 3000,
     action: t("undo"),
     onAction: () => {
-      const [marks, ranges, rnotes, notes, folders, pray] = JSON.parse(snap);
+      const [marks, ranges, rnotes, notes, folders, pray, testi] = JSON.parse(snap);
       putBackDict(state.marks, marks);
       putBackDict(state.ranges, ranges);
       putBackDict(state.rnotes, rnotes);
@@ -1424,8 +1430,9 @@ function undoToast(msg, snap, redraw) {
       }
       putBackDict(state.pray.notes, pray.notes);
       putBackDict(state.pray.added, pray.added || {});
+      putBackDict(state.testi, testi);
       persist(...UNDO_KEYS);
-      savedSet = null;
+      savedSet = testiMap = null;
       if (rendered) $$(".v[data-v]", chapterEl).forEach((el) => rerenderVerse(Number(el.dataset.v)));
       if (gen === pageGen && !page.hidden) (redraw || pageRedraw)?.();
       toast(t("undone"));
@@ -2039,6 +2046,7 @@ function reopen(at) {
   if (name === "pray") openPrayPage();
   else if (name === "me") openMePage();
   else if (name === "folder" && typeof id === "string" && folderById(id)) openFolder(id);
+  else if (name === "testi" && state.testi[id]) openTesti(id, { edit: k === "edit", from: at[3] });
   else if (name === "settings") openSettings();
   else if (name === "topic" && topic) openPrayTopic(id);
   else if (name === "focus" && topic && Number.isInteger(k) && topic.vs[k]) openPrayFocus(id, k);
@@ -2708,11 +2716,11 @@ function listClicks(body, redraw) {
   };
 }
 
-const LIB_TABS = ["notes", "marks", "bookmarks", "history"];
+const LIB_TABS = ["notes", "testi", "marks", "bookmarks", "history"];
 
 let meQuery = ""; // the search on 我的, kept while moving between pages
 
-/** 我的: notes, highlights, bookmarks and history on one page, one segment each, and a search over them. */
+/** 我的: notes, testimonies, highlights, bookmarks and history on one page, one segment each, and a search over them. */
 function openMePage() {
   const body = openPage("me", t("tab.me"), `<div class="msearch">${ICON.search}<input id="me-q" type="search" enterkeyhint="search" autocomplete="off"
       placeholder="${t("me.searchPh")}" aria-label="${t("me.searchPh")}"><button class="x" id="me-qx" aria-label="${t("me.clear")}" hidden>✕</button></div>
@@ -2732,7 +2740,7 @@ function openMePage() {
     $$("#lib-seg [data-tab]", body).forEach((el) => el.classList.toggle("on", !q && el.dataset.tab === cur));
     list.onclick = list.onsubmit = null;
     if (q) return drawFound(list, q);
-    ({ notes: drawNotes, marks: drawMarks, bookmarks: drawFolders, history: drawHistory })[cur](list);
+    ({ notes: drawNotes, testi: drawTesti, marks: drawMarks, bookmarks: drawFolders, history: drawHistory })[cur](list);
   };
   const pick = (id) => {
     state.settings.libTab = id;
@@ -2750,7 +2758,7 @@ function openMePage() {
     clearTimeout(timer);
     timer = setTimeout(draw, 160);
   };
-  input.onkeydown = (e) => e.key === "Enter" && input.blur();
+  input.onkeydown = (e) => { if (e.key === "Enter") input.blur(); }; // (returning false would cancel the key)
   x.onclick = (e) => {
     e.stopPropagation();
     meQuery = input.value = "";
@@ -2758,14 +2766,14 @@ function openMePage() {
   };
   listClicks(body, draw);
   onSwipe(body, (dir) => {
-    if (view !== "me" || meQuery.trim()) return;
+    if (view !== "me" || !list.isConnected || meQuery.trim()) return; // (a folder or testimony is "me" too)
     const i = LIB_TABS.indexOf(state.settings.libTab || "notes") + dir;
     if (i >= 0 && i < LIB_TABS.length) pick(LIB_TABS[i]);
   });
   draw();
 }
 
-/** Search results on 我的: notes, marks, prayer notes and folders that have every word. */
+/** Search results on 我的: notes, testimonies, marks, prayer notes and folders that have every word. */
 async function drawFound(list, q) {
   const terms = searchTerms(q);
   const re = termsRegex(terms);
@@ -2777,7 +2785,7 @@ async function drawFound(list, q) {
   };
   const hl = (s) => highlightHTML(s, re);
   const refs = (b, c, v) => `${refText(b, c, v)} ${otherRef(b, c, v)}`;
-  const notes = [], marks = [], prays = [], folders = [];
+  const notes = [], testis = [], marks = [], prays = [], folders = [];
   const gi = groupIndex();
   for (const [k, n] of Object.entries(state.notes)) {
     const { b, c, v } = parseKey(k);
@@ -2799,6 +2807,16 @@ async function drawFound(list, q) {
     prays.push({ t: n.t, html: `<button class="main" data-pray="${esc(id)}|-1|${item}" style="text-align:left">
       <div class="ref"><span class="h-pray">${PRAY_NAV_ICON}</span>${hl(prName(p))} · ${hl(itemRef(item))}${n.done ? ` <span class="m-tag">✓ ${t("pray.answered")}</span>` : ""}</div>
       <div class="sub note">${hl(n.text)}</div></button>` });
+  }
+  for (const [id, x] of Object.entries(state.testi)) {
+    if (!has(x.title, x.text, ...x.refs.flatMap((k) => [itemRef(k), itemOtherRef(k)]))) continue;
+    // A long testimony starts a little before the first word found
+    re.lastIndex = 0;
+    const at = re.exec(x.text)?.index ?? 0;
+    testis.push({ t: x.t, html: `<button class="main" data-testi="${id}" style="text-align:left">
+      <div class="ref"><span class="h-pray">${ICON.heart}</span>${hl(testiTitle(x))} <span class="hint">· ${testiDay(x.day)}</span></div>
+      <div class="sub quote">${hl((at > 30 ? "…" : "") + x.text.slice(at > 30 ? at - 16 : 0).slice(0, 200))}</div>
+      ${x.refs.length ? `<div class="sub">${hl(x.refs.map(itemRef).join("、"))}</div>` : ""}</button>` });
   }
   for (const f of state.folders) {
     if (has(folderName(f))) folders.push({ t: 0, html: `<button class="main" data-folder="${f.id}" style="text-align:left"><div class="ref">${hl(folderName(f))}</div>
@@ -2834,11 +2852,13 @@ async function drawFound(list, q) {
   if (gen !== pageGen || query !== meQuery) return;
   const section = (key, items) => (items.length ? `<div class="day">${t(key)} · ${items.length}</div>
     <ul class="list">${items.sort((a, z) => z.t - a.t).map((i) => `<li><div class="row">${i.html}</div></li>`).join("")}</ul>` : "");
-  const html = section("lib.notes", notes) + section("lib.marks", marks) + section("me.prayNotes", prays) + section("lib.bookmarks", folders);
+  const html = section("lib.notes", notes) + section("lib.testi", testis) + section("lib.marks", marks) + section("me.prayNotes", prays) + section("lib.bookmarks", folders);
   list.innerHTML = html || emptyState(t("me.none", { q: esc(q) }));
   list.onclick = (e) => {
     const fo = e.target.closest("[data-folder]");
-    if (fo) openFolder(fo.dataset.folder);
+    if (fo) return openFolder(fo.dataset.folder);
+    const te = e.target.closest("[data-testi]");
+    if (te) openTesti(te.dataset.testi);
   };
 }
 
@@ -3398,6 +3418,365 @@ function drawNotes(list) {
         <button class="del" data-del="${n.del}" aria-label="${t("delete")}">${ICON.trash}</button></div></li>`).join("")}</ul>`;
 }
 
+/* ---------- 见证: written freely, verses linked whenever ---------- */
+
+const newTestiId = () => "t" + newId();
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const dayTime = (day) => { const [y, m, d] = day.split("-").map(Number); return new Date(y, m - 1, d, 12).getTime(); };
+const testiDay = (day) => shortDay(dayTime(day));
+const testiLongDay = (day) => dateFmt({ year: "numeric", month: "long", day: "numeric" }).format(new Date(dayTime(day)));
+/** The first sentence, for a testimony without a title. */
+const firstSentence = (s) => {
+  const line = s.trim().split("\n")[0];
+  return line.match(/^.*?(?:[。！？!?]|\.(?=\s|$))/)?.[0] || line;
+};
+const cut = (s, n) => ([...s].length > n ? [...s].slice(0, n).join("") + "…" : s);
+const testiTitle = (x) => x.title.trim() || cut(firstSentence(x.text), isEn() ? 48 : 24) || t("testi.untitled");
+const testiList = () => Object.entries(state.testi).sort(([, a], [, z]) => (a.day < z.day ? 1 : a.day > z.day ? -1 : z.t - a.t));
+
+// The first verse of every linked passage -> its testimonies, for the reader's hearts
+let testiMap = null;
+function testiAt() {
+  if (!testiMap) {
+    testiMap = new Map();
+    for (const [id, x] of testiList()) {
+      for (const k of x.refs) {
+        const at = k.split("-")[0];
+        if (!testiMap.has(at)) testiMap.set(at, []);
+        if (!testiMap.get(at).includes(id)) testiMap.get(at).push(id);
+      }
+    }
+  }
+  return testiMap;
+}
+/** Links changed: put the hearts in the reader (kept behind this page) right again. */
+function syncHearts() {
+  testiMap = null;
+  if (!rendered) return;
+  const { b, c } = activeTab();
+  if (rendered.b !== b || rendered.c !== c) return;
+  for (const el of $$(".v[data-v]", chapterEl)) {
+    const on = testiAt().has(vkey(b, c, Number(el.dataset.v)));
+    if (on !== !!$(".b-testi", el)) rerenderVerse(Number(el.dataset.v));
+  }
+}
+
+/** The heart beside a verse: its testimony, or a choice when there are several. */
+function openTestiAt(k) {
+  const ids = testiAt().get(k) || [];
+  if (ids.length < 2) return ids[0] && openTesti(ids[0], { from: "reader" });
+  const { b, c, v } = parseKey(k);
+  const body = openSheet(t("lib.testi"), `<div class="note-ref">${esc(refText(b, c, v))}</div>${ids.map(testiCard).join("")}`);
+  body.onclick = (e) => {
+    const el = e.target.closest("[data-testi]");
+    if (el) openTesti(el.dataset.testi, { from: "reader" });
+  };
+}
+
+function testiCard(id) {
+  const x = state.testi[id];
+  const rest = (x.title.trim() ? x.text : x.text.trim().slice(firstSentence(x.text).length)).trim();
+  return `<button class="tt-card" data-testi="${id}"><span class="tt-ct">${esc(testiTitle(x))}</span><span class="tt-d">${testiDay(x.day)}</span>
+    ${rest ? `<span class="tt-cx">${esc(cut(rest, 240))}</span>` : ""}
+    <span class="tt-refs">${x.refs.length ? x.refs.map((k) => `<span>${esc(itemRef(k))}</span>`).join("") : `<span class="no">${ICON.link}${t("testi.noRefs")}</span>`}</span></button>`;
+}
+
+function drawTesti(list) {
+  const all = testiList();
+  list.innerHTML = `<button class="tt-new" data-new>${ICON.plus}<span>${t("testi.new")}</span></button>
+    ${all.map(([id]) => testiCard(id)).join("")}${all.length ? "" : emptyState(t("empty.testi"))}`;
+  list.onclick = (e) => {
+    if (e.target.closest("[data-new]")) return openTesti(newTestiId(), { edit: true });
+    const el = e.target.closest("[data-testi]");
+    if (el) openTesti(el.dataset.testi);
+  };
+}
+
+/** What was typed last, not yet put on the disk; saved when typing pauses or the app is left. */
+let testiSave = null;
+function flushTesti() {
+  if (!testiSave) return;
+  clearTimeout(testiSave);
+  testiSave = null;
+  persist("testi");
+}
+addEventListener("pagehide", flushTesti);
+document.addEventListener("visibilitychange", () => document.hidden && flushTesti());
+
+/** One testimony, to read or (edit) to write. A new one exists only once something is in it. */
+function openTesti(id, { edit = false, from = "me" } = {}) {
+  flushTesti();
+  if (from !== "reader") from = "me";
+  const isNew = !state.testi[id];
+  const blank = { title: "", text: "", day: today(), refs: [], t: 0 };
+  let draft = blank; // what the page shows while nothing is stored
+  const cur = () => state.testi[id] || draft;
+  const leave = () => { flushTesti(); from === "reader" ? showReader() : openMePage(); };
+  const body = openPage("me", t("lib.testi"), edit ? `<div class="tt-edit">
+      <input class="tt-title" id="tt-title" placeholder="${t("testi.titlePh")}" maxlength="120" autocomplete="off" enterkeyhint="next">
+      <label class="tt-date"><span id="tt-day"></span>${ICON.chevronDown}<input type="date" id="tt-dayin" aria-label="${t("testi.date")}"></label>
+      <div class="tt-grow" id="tt-grow"><textarea id="tt-text" rows="1" placeholder="${t("testi.textPh")}"></textarea></div>
+    </div><div id="tt-links"></div>
+    <button class="tt-del" id="tt-del">${ICON.trash}<span>${t("testi.delete")}</span></button>
+    <div class="tt-bar"><div><button class="tt-link" data-link>${ICON.link}<span>${t("testi.link")}</span></button><span class="tt-saved" id="tt-saved"></span></div></div>`
+    : `<div id="tt-view"></div><div id="tt-links"></div>`, {
+    back: { label: t(from === "reader" ? "tab.bible" : "tab.me"), onClick: leave },
+    actions: edit ? `<button class="page-text" id="tt-done">${t("act.done")}</button>`
+      : `<button class="page-more" id="tt-share" aria-label="${t("testi.share")}">${ICON.share}</button><button class="page-text" id="tt-edit">${t("testi.edit")}</button>`,
+  });
+  here = ["testi", id, edit ? "edit" : "", from];
+  const passages = new Map(); // item -> { z, e } for sharing
+
+  /** Put a change in: a testimony left without title, words and verses is not kept. */
+  const put = (change, wait = 0) => {
+    const x = { ...cur(), ...change, t: Date.now() };
+    draft = x;
+    if (x.title.trim() || x.text.trim() || x.refs.length) state.testi[id] = x;
+    else delete state.testi[id];
+    $("#tt-del", body)?.toggleAttribute("hidden", !state.testi[id]);
+    clearTimeout(testiSave);
+    testiSave = setTimeout(() => {
+      flushTesti();
+      saved(true);
+    }, wait);
+    if (!wait) flushTesti();
+    saved(!wait);
+  };
+  const saved = (on) => {
+    const el = $("#tt-saved", body);
+    if (el) el.textContent = on && state.testi[id] ? "✓ " + t("testi.saved") : "";
+  };
+  const setRefs = (refs) => {
+    put({ refs });
+    syncHearts();
+    drawLinks();
+  };
+
+  const drawLinks = async () => {
+    const box = $("#tt-links", body);
+    const { refs } = cur();
+    $("#tt-del", body)?.toggleAttribute("hidden", !state.testi[id]);
+    const gen = pageGen;
+    const tok = (box._tok = {});
+    const data = await Promise.all(refs.map((k) => passageData(parseItem(k)).catch(() => ({ z: "", e: "", html: loadErrorHTML() }))));
+    if (gen !== pageGen || box._tok !== tok) return;
+    refs.forEach((k, i) => passages.set(k, data[i]));
+    box.innerHTML = `${refs.length ? `<div class="tt-h">${t("testi.refs")}</div>` : ""}
+      ${refs.map((k, i) => `<div class="pr-v" data-go="${k}"><div class="pr-ref">${prRefs(parseItem(k))}${
+        edit ? `<button class="tt-un" data-unlink="${k}" aria-label="${t("testi.unlink", { ref: esc(itemRef(k)) })}">${ICON.x}</button>` : ""}</div>${data[i].html}</div>`).join("")}
+      ${edit ? "" : `<button class="tt-link" data-link>${refs.length ? ICON.plus : ICON.link}<span>${t(refs.length ? "testi.linkMore" : "testi.link")}</span></button>`}`;
+  };
+
+  if (edit) {
+    const title = $("#tt-title", body), text = $("#tt-text", body), grow = $("#tt-grow", body), dayIn = $("#tt-dayin", body);
+    const fill = () => {
+      const x = cur();
+      if (title.value !== x.title) title.value = x.title;
+      if (text.value !== x.text) text.value = x.text;
+      grow.dataset.v = x.text + "\n";
+      dayIn.value = x.day;
+      $("#tt-day", body).textContent = testiLongDay(x.day);
+    };
+    title.oninput = () => put({ title: title.value }, 500);
+    title.onkeydown = (e) => {
+      if (e.key !== "Enter" || e.isComposing) return;
+      e.preventDefault();
+      text.focus();
+    };
+    text.oninput = () => {
+      grow.dataset.v = text.value + "\n";
+      put({ text: text.value }, 500);
+    };
+    dayIn.onchange = () => {
+      if (dayIn.value) put({ day: dayIn.value });
+      fill();
+    };
+    dayIn.onclick = () => { try { dayIn.showPicker?.(); } catch {} };
+    $("#tt-done").onclick = () => {
+      flushTesti();
+      state.testi[id] ? openTesti(id, { from }) : leave();
+    };
+    pageRedraw = () => { fill(); drawLinks(); };
+    fill();
+    if (isNew) text.focus();
+  } else {
+    const draw = () => {
+      const x = state.testi[id];
+      if (!x) return leave(); // deleted on another device
+      $("#tt-view", body).innerHTML = `<h2 class="tt-t">${esc(testiTitle(x))}</h2><div class="tt-d">${testiLongDay(x.day)}</div><div class="tt-b">${esc(x.text.trim())}</div>`;
+      drawLinks();
+    };
+    $("#tt-edit").onclick = () => openTesti(id, { edit: true, from });
+    $("#tt-share").onclick = () => shareTesti(cur(), passages);
+    pageRedraw = draw;
+    draw();
+    if (view !== "me") return;
+  }
+  if (edit) drawLinks();
+
+  body.onclick = (e) => {
+    if (e.target.closest("[data-link]")) return openLinkSheet(() => cur().refs, setRefs);
+    const un = e.target.closest("[data-unlink]");
+    if (un) {
+      const k = un.dataset.unlink, before = cur().refs;
+      setRefs(before.filter((x) => x !== k));
+      return toast(t("testi.unlinked", { ref: itemRef(k) }), { ms: 3000, action: t("undo"), onAction: () => {
+        const x = state.testi[id] || (state.testi[id] = { ...draft });
+        if (!x.refs.includes(k)) x.refs = [...before.filter((y) => y === k || x.refs.includes(y)), ...x.refs.filter((y) => !before.includes(y))];
+        x.t = Date.now();
+        persist("testi");
+        syncHearts();
+        if (body.contains(un) || here?.[1] === id) pageRedraw?.();
+      } });
+    }
+    if (e.target.closest("#tt-del")) {
+      flushTesti();
+      const snap = snapshot();
+      delete state.testi[id];
+      persist("testi");
+      syncHearts();
+      leave();
+      return undoToast(t("testi.deleted"), snap, from === "reader" ? null : openMePage);
+    }
+    const g = e.target.closest("[data-go]");
+    if (g) {
+      flushTesti();
+      const { b, c, v } = parseItem(g.dataset.go);
+      showReader();
+      go(b, c, v, { flash: true });
+    }
+  };
+}
+
+/** The testimony and its verses as text, through the phone's share sheet (or copied). */
+async function shareTesti(x, passages) {
+  const mode = state.settings.textMode;
+  const verses = x.refs.map((k) => {
+    const { z = "", e = "" } = passages.get(k) || {};
+    const words = [mode !== "en" && z, mode !== "zh" && e].filter(Boolean).join("\n");
+    return `${words ? words + "\n" : ""}— ${mode === "en" ? `${enRefName(parseItem(k).b)} ${rangeTail(parseItem(k))}` : itemRef(k)}`;
+  });
+  const text = [x.title.trim(), x.text.trim(), ...verses].filter(Boolean).join("\n\n");
+  if (navigator.share) {
+    try { return void (await navigator.share({ text })); } catch (e) { if (e.name === "AbortError") return; }
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(t("toast.copied"));
+  } catch { toast(t("testi.shareFail")); }
+}
+
+/** 连接经文: type a reference or words, or pick from the Bible, saved passages and highlights. */
+function openLinkSheet(refs, setRefs) {
+  const body = openSheet(t("testi.link"), `<div class="msearch">${ICON.search}<input id="tl-q" type="search" enterkeyhint="search" autocomplete="off"
+      autocapitalize="off" placeholder="${t("testi.linkPh")}" aria-label="${t("testi.linkPh")}"></div><div id="tl-main"></div>`, { tall: true });
+  const main = $("#tl-main", body), input = $("#tl-q", body);
+  let run = 0, back = null, picked = null; // picked: { b, c, set } while choosing verses of a chapter
+  const row = (k, html = "") => `<button class="tl-row" data-k="${k}" aria-pressed="${refs().includes(k)}"><span class="tl-x"><b>${esc(itemRef(k))}</b>
+      <span ${html ? "" : `data-text="${k}"`}>${html}</span></span><span class="tl-pill"></span></button>`;
+  const paint = () => {
+    for (const el of $$("[data-k]", main)) {
+      const on = refs().includes(el.dataset.k);
+      el.setAttribute("aria-pressed", on);
+      $(".tl-pill", el).textContent = on ? "✓ " + t("testi.linked") : t("testi.linkIt");
+    }
+  };
+  const show = (html, goBack = null) => {
+    picked = null;
+    back = goBack;
+    main.innerHTML = (goBack ? `<button class="tl-back" data-back>${ICON.chevron}<span>${t("testi.back")}</span></button>` : "") + html;
+    body.scrollTop = 0;
+    paint();
+    if ($("[data-text]", main)) fillItemTexts(main);
+  };
+  const home = () => show(`<button class="tl-way" data-way="books">${PRAY_ICON.book}<span><b>${t("testi.fromBooks")}</b><small>${t("testi.fromBooksSub")}</small></span>${ICON.chevron}</button>
+    <button class="tl-way" data-way="mine">${ICON.inbox}<span><b>${t("testi.fromMine")}</b><small>${t("testi.fromMineSub")}</small></span>${ICON.chevron}</button>`);
+  const books = () => {
+    const part = (list, key) => `<div class="pp-sec">${t(key)}</div><div class="tl-books">${list.map((x) => `<button data-b="${x.i}">${esc(bookName(x.i))}</button>`).join("")}</div>`;
+    show(part(BOOKS.slice(0, 39), "nav.ot") + part(BOOKS.slice(39), "nav.nt"), home);
+  };
+  const chapters = (b) => show(`<div class="pp-sec">${esc(bookName(b))}</div><div class="chapter-grid">${range(BOOKS[b].chapters).map((c) => `<button data-c="${b}.${c}">${c}</button>`).join("")}</div>`, books);
+  const verses = async (b, c) => {
+    const my = ++run;
+    const zh = !(isEn() && englishVersion());
+    const ch = await getChapter(zh ? state.settings.zh : englishVersion(), b, c).catch(() => null);
+    if (my !== run) return;
+    if (!ch) return toast(t("loadError"));
+    show(`<div class="pp-sec">${esc(refText(b, c))} · ${t("testi.tapVerses")}</div>
+      ${ch.map((s, i) => `<button class="tl-v" data-v="${i + 1}" aria-pressed="false"><sup>${i + 1}</sup><span>${esc(stripNotes(s) || t("merged"))}</span></button>`).join("")}
+      <div class="tl-add"><button class="btn primary" data-add disabled></button></div>`, () => (BOOKS[b].chapters === 1 ? books() : chapters(b)));
+    picked = { b, c, set: new Set() };
+    paintAdd();
+  };
+  const paintAdd = () => {
+    const keys = runsOf(picked.b, picked.c, picked.set);
+    const add = $("[data-add]", main);
+    add.disabled = !keys.length;
+    add.textContent = keys.length ? t("testi.linkThis", { ref: keys.map(itemRef).join("、") }) : t("testi.pickVerses");
+  };
+  const mine = () => {
+    const seen = new Set();
+    const fresh = (k) => !seen.has(k) && seen.add(k);
+    const saved = state.folders.flatMap((f) => f.items).filter(fresh);
+    const hl = [
+      ...Object.entries(state.marks).filter(([, m]) => m.hl || m.ul).map(([k, m]) => ({ k, t: m.t || 0 })),
+      ...Object.values(state.ranges).filter((r) => r.hl || r.ul).map((r) => ({ k: vkey(r.b, r.c, r.v), t: r.t })),
+    ].sort((a, z) => z.t - a.t).map((x) => x.k).filter(fresh);
+    const part = (key, list) => (list.length ? `<div class="pp-sec">${t(key)}</div>${list.slice(0, 100).map((k) => row(k)).join("")}` : "");
+    show(part("lib.bookmarks", saved) + part("lib.marks", hl) || emptyState(t("testi.noneSaved")), home);
+  };
+  const find = async () => {
+    const q = input.value.trim(), my = ++run;
+    if (!q) return home();
+    const k = await parseItemRef(q);
+    if (my !== run) return;
+    if (k) return show(row(k));
+    const terms = searchTerms(q), re = termsRegex(terms);
+    const at = parseRef(q);
+    if (at && /\d/.test(q)) return at.verse ? show(emptyState(t("fav.badRef"))) : verses(at.book, at.chapter); // "诗 23": its verses
+    if (!re) return show("");
+    const id = hasCjk(q) || !englishVersion() ? state.settings.zh : englishVersion();
+    const hits = await searchVersion(id, terms).catch(() => null);
+    if (my !== run) return;
+    if (!hits) return show(emptyState(t("loadError")));
+    show(hits.length ? `<div class="pp-sec">${t("search.count", { n: hits.length })}</div>${hits.slice(0, 40).map((h) => row(itemKey(h.b, h.c, h.v), highlightHTML(stripNotes(h.text), re))).join("")}
+      ${hits.length > 40 ? `<p class="hint">${t("testi.moreHits")}</p>` : ""}` : emptyState(t("search.none", { q: esc(q) })));
+  };
+  let timer;
+  input.oninput = () => {
+    clearTimeout(timer);
+    run++;
+    timer = setTimeout(find, 250);
+  };
+  input.onkeydown = (e) => { if (e.key === "Enter") input.blur(); }; // (returning false would cancel the key)
+  body.onclick = (e) => {
+    const el = e.target.closest("button");
+    if (!el) return;
+    const d = el.dataset;
+    if (d.back !== undefined) { run++; return back?.(); }
+    if (d.way) return d.way === "books" ? books() : mine();
+    if (d.b) return BOOKS[d.b].chapters === 1 ? verses(Number(d.b), 1) : chapters(Number(d.b));
+    if (d.c) return verses(...d.c.split(".").map(Number));
+    if (d.v) {
+      const v = Number(d.v);
+      picked.set.has(v) ? picked.set.delete(v) : picked.set.add(v);
+      el.setAttribute("aria-pressed", picked.set.has(v));
+      return paintAdd();
+    }
+    if (d.add !== undefined) {
+      const keys = runsOf(picked.b, picked.c, picked.set);
+      setRefs([...refs(), ...keys.filter((k) => !refs().includes(k))]);
+      return closeSheet();
+    }
+    if (d.k) {
+      const on = refs().includes(d.k);
+      setRefs(on ? refs().filter((k) => k !== d.k) : [...refs(), d.k]);
+      return paint();
+    }
+  };
+  home();
+}
+
 function drawMarks(list) {
   const gi = groupIndex();
   const groups = new Map();
@@ -3811,6 +4190,7 @@ function openSettings(focusImport = false) {
     if (!file) return;
     try {
       importBackup(JSON.parse(await file.text()));
+      savedSet = testiMap = null;
       toast(t("toast.restored"));
       render();
     } catch (err) {
@@ -4028,8 +4408,8 @@ function putSynced(key, v) {
 
 let syncRedraw = false;
 function afterSync(keys) {
-  savedSet = null;
-  if (rendered && keys.some((k) => ["marks", "ranges", "rnotes", "notes", "folders"].includes(k))) {
+  savedSet = testiMap = null;
+  if (rendered && keys.some((k) => ["marks", "ranges", "rnotes", "notes", "folders", "testi"].includes(k))) {
     $$(".v[data-v]", chapterEl).forEach((el) => rerenderVerse(Number(el.dataset.v)));
   }
   if (!page.hidden && view !== "settings") {

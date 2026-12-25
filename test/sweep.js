@@ -35,6 +35,10 @@ const check = (ok, msg) => { if (!ok) { console.log("FAIL " + msg); failed++; } 
             { id: "inbox", name: "", items: ["42.3.16", "18.23.1-6"] },
             { id: "f1", name: "A folder with quite a long name for testing wrapping", items: ["39.6.9-13"] },
           ]));
+          localStorage.setItem("bible.testi", JSON.stringify({
+            a: { title: "A testimony with quite a long title that needs to wrap", text: "Some words.\nMore words.", day: "2026-12-10", refs: ["42.3.16", "49.4.6-7", "18.23.4"], t: now },
+            b: { title: "", text: "没有标题的见证。后面还有。", day: "2025-01-02", refs: [], t: now },
+          }));
           localStorage.setItem("bible.pray", JSON.stringify({
             topics: [{ id: "u1", name: "为妈妈的健康祷告，求主医治保守", items: ["18.121.1-2", "58.5.15"] }],
             extra: { anxiety: ["44.8.28"] },
@@ -113,10 +117,31 @@ const check = (ok, msg) => { if (!ok) { console.log("FAIL " + msg); failed++; } 
         const creed = await p.$('[data-topic="creed"]');
         if (creed) { await creed.click(); await audit("creed"); await p.click('[data-nav="pray"]'); }
         await p.click('[data-nav="me"]');
-        for (const tab of ["notes", "marks", "bookmarks", "history"]) {
+        for (const tab of ["notes", "testi", "marks", "bookmarks", "history"]) {
           await p.click(`#lib-seg [data-tab="${tab}"]`);
           await audit("me-" + tab);
         }
+        await p.click('#lib-seg [data-tab="testi"]');
+        await p.click('[data-testi="a"]');
+        await p.waitForSelector("#tt-links .pr-v .t");
+        await audit("testi");
+        await p.click("#tt-edit");
+        await p.waitForSelector("#tt-links .pr-v .t");
+        await audit("testi-edit");
+        await p.click("[data-link]");
+        await audit("testi-link");
+        await p.click('[data-way="mine"]');
+        await p.waitForTimeout(300);
+        await audit("testi-link-mine");
+        await p.click("[data-back]");
+        await p.click('[data-way="books"]');
+        await audit("testi-link-books");
+        await p.click('#tl-main [data-b="49"]');
+        await p.click('#tl-main [data-c="49.4"]');
+        await p.click('#tl-main [data-v="6"]');
+        await audit("testi-link-verses");
+        await p.click("#sheet-close");
+        await p.click('[data-nav="me"]');
         await p.click('#lib-seg [data-tab="bookmarks"]');
         await p.click('[data-folder="f1"]');
         await audit("folder");

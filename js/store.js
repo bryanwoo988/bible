@@ -43,6 +43,8 @@ export const state = {
   // 祷告: topics the user made { id, name, items }, passages added to built-in
   // topics (extra: topic id -> items), and side notes ("topic|item" -> { text, t, done? }).
   pray: loadPray(),
+  // 见证: id -> { title, text, day ("2026-12-25"), refs (passages as in folders), t (last changed) }
+  testi: loadTesti(),
   history: load("history", []), // [{ b, c, v, t }] newest first
 };
 
@@ -52,6 +54,11 @@ function loadFolders() {
   if (Array.isArray(f) && f[0]?.id === "inbox") return f;
   const bm = load("bookmarks", {});
   return [{ id: "inbox", name: "", items: Object.keys(bm).sort((a, z) => bm[z] - bm[a]) }];
+}
+
+function loadTesti() {
+  const x = load("testi", {});
+  return x && typeof x === "object" && !Array.isArray(x) ? x : {};
 }
 
 function loadPray() {
@@ -164,6 +171,7 @@ export function exportBackup() {
     notes: state.notes,
     folders: state.folders,
     pray: state.pray,
+    testi: state.testi,
     // For older versions of the app, which only know bookmarks.
     bookmarks: Object.fromEntries(state.folders.flatMap((f) => f.items).map((k) => [k.split("-")[0], 1])),
     history: state.history,
@@ -192,6 +200,9 @@ const okRange = (r) => isObj(r) && okPlace(r.b, r.c, r.v) && (r.lang === "zh" ||
   Number.isInteger(r.s) && Number.isInteger(r.e) && r.s >= 0 && r.s < r.e && typeof r.q === "string" &&
   okId(r.ver) && okId(r.g) && okColor(r.hl) && okColor(r.ul) && okTime(r.t);
 
+const okTesti = (x) => isObj(x) && typeof x.title === "string" && typeof x.text === "string" && okTime(x.t) &&
+  /^\d{4}-\d\d-\d\d$/.test(x.day) && Array.isArray(x.refs) && x.refs.every(okItem);
+
 /** The entries of obj whose key and value pass the checks. */
 function valid(obj, okK, okV) {
   if (!isObj(obj)) return {};
@@ -206,13 +217,17 @@ export function importBackup(data) {
   Object.assign(state.rnotes, valid(data.rnotes, okId, okNote));
   mergeFolders(data);
   mergePray(data.pray);
+  // A testimony on both sides: the one written last
+  for (const [id, x] of Object.entries(valid(data.testi, okId, okTesti))) {
+    if (!state.testi[id] || state.testi[id].t < x.t) state.testi[id] = { title: x.title, text: x.text, day: x.day, refs: [...x.refs], t: x.t };
+  }
   const seen = new Set(state.history.map((h) => h.t));
   const history = Array.isArray(data.history) ? data.history.filter((h) => isObj(h) && okPlace(h.b, h.c, h.v) && okTime(h.t) &&
     (h.p === undefined || (typeof h.p === "string" && /^\w{1,20}$/.test(h.p) && nat(h.k + 1, 500) && nat(h.to, 200)))) : [];
   state.history = [...state.history, ...history.filter((h) => !seen.has(h.t))]
     .sort((a, b) => b.t - a.t)
     .slice(0, MAX_HISTORY);
-  persist("marks", "ranges", "rnotes", "notes", "folders", "pray", "history");
+  persist("marks", "ranges", "rnotes", "notes", "folders", "pray", "testi", "history");
 }
 
 /** Add a backup's prayer topics (same name: merged), added passages and side notes. */
