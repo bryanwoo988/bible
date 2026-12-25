@@ -8,6 +8,7 @@ import {
 import { RELEASES, APP_VERSION } from "./releases.js";
 import { PRAY_SECTIONS, PRAY_TOPICS, CREED } from "./prayers.js";
 import { searchTerms, termsRegex, highlightHTML, highlightDOM, searchVersion, hasCjk } from "./search.js";
+import { toHTML, plain, forChat, richEditor } from "./rich.js";
 import { initSync, connect, loadFirebase, signIn, signOut, syncNow, account, syncState, lastSync, syncError } from "./sync.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -2015,7 +2016,7 @@ const UPD = { reg: null, ready: false, checking: false, seen: Date.now(), applyi
 /** Never reload over a note being written, a text selection, read-aloud or an import. */
 function safeToReload() {
   const a = document.activeElement;
-  return !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))
+  return !(a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)))
     && sheet.hidden && !document.body.classList.contains("selecting")
     && !tts.playing && !prayTts.playing && !$("#imp-ok")?.disabled;
 }
@@ -2809,13 +2810,14 @@ async function drawFound(list, q) {
       <div class="sub note">${hl(n.text)}</div></button>` });
   }
   for (const [id, x] of Object.entries(state.testi)) {
-    if (!has(x.title, x.text, ...x.refs.flatMap((k) => [itemRef(k), itemOtherRef(k)]))) continue;
+    const words = plain(x.text);
+    if (!has(x.title, words, ...x.refs.flatMap((k) => [itemRef(k), itemOtherRef(k)]))) continue;
     // A long testimony starts a little before the first word found
     re.lastIndex = 0;
-    const at = re.exec(x.text)?.index ?? 0;
+    const at = re.exec(words)?.index ?? 0;
     testis.push({ t: x.t, html: `<button class="main" data-testi="${id}" style="text-align:left">
       <div class="ref"><span class="h-pray">${ICON.heart}</span>${hl(testiTitle(x))} <span class="hint">· ${testiDay(x.day)}</span></div>
-      <div class="sub quote">${hl((at > 30 ? "…" : "") + x.text.slice(at > 30 ? at - 16 : 0).slice(0, 200))}</div>
+      <div class="sub quote">${hl((at > 30 ? "…" : "") + words.slice(at > 30 ? at - 16 : 0).slice(0, 200))}</div>
       ${x.refs.length ? `<div class="sub">${hl(x.refs.map(itemRef).join("、"))}</div>` : ""}</button>` });
   }
   for (const f of state.folders) {
@@ -3431,7 +3433,7 @@ const firstSentence = (s) => {
   return line.match(/^.*?(?:[。！？!?]|\.(?=\s|$))/)?.[0] || line;
 };
 const cut = (s, n) => ([...s].length > n ? [...s].slice(0, n).join("") + "…" : s);
-const testiTitle = (x) => x.title.trim() || cut(firstSentence(x.text), isEn() ? 48 : 24) || t("testi.untitled");
+const testiTitle = (x) => x.title.trim() || cut(firstSentence(plain(x.text)), isEn() ? 48 : 24) || t("testi.untitled");
 const testiList = () => Object.entries(state.testi).sort(([, a], [, z]) => (a.day < z.day ? 1 : a.day > z.day ? -1 : z.t - a.t));
 
 // The first verse of every linked passage -> its testimonies, for the reader's hearts
@@ -3475,7 +3477,8 @@ function openTestiAt(k) {
 
 function testiCard(id) {
   const x = state.testi[id];
-  const rest = (x.title.trim() ? x.text : x.text.trim().slice(firstSentence(x.text).length)).trim();
+  const words = plain(x.text).trim();
+  const rest = (x.title.trim() ? words : words.slice(firstSentence(words).length)).trim();
   return `<button class="tt-card" data-testi="${id}"><span class="tt-ct">${esc(testiTitle(x))}</span><span class="tt-d">${testiDay(x.day)}</span>
     ${rest ? `<span class="tt-cx">${esc(cut(rest, 240))}</span>` : ""}
     <span class="tt-refs">${x.refs.length ? x.refs.map((k) => `<span>${esc(itemRef(k))}</span>`).join("") : `<span class="no">${ICON.link}${t("testi.noRefs")}</span>`}</span></button>`;
@@ -3503,6 +3506,48 @@ function flushTesti() {
 addEventListener("pagehide", flushTesti);
 document.addEventListener("visibilitychange", () => document.hidden && flushTesti());
 
+const FORMATS = ["undo", "redo", "h", "bold", "underline", "list", "quote", "tidy"];
+const FMT_ICON = {
+  undo: '<svg viewBox="0 0 24 24"><path d="M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10h-3"/></svg>',
+  redo: '<svg viewBox="0 0 24 24"><path d="M16 5l4 4-4 4M20 9H10a5 5 0 0 0 0 10h3"/></svg>',
+  h: "<b>H</b>", bold: "<b>B</b>", underline: "<u>U</u>",
+  list: '<svg viewBox="0 0 24 24"><path d="M10 6h10M10 12h10M10 18h10M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg>',
+  quote: '<svg viewBox="0 0 24 24"><path d="M5 5v14M10 7h10M10 12h10M10 17h7"/></svg>',
+  tidy: '<svg viewBox="0 0 24 24"><path d="M4 6h16M4 10h16M4 14h16M4 18h9"/></svg>',
+};
+let writer = null; // the open testimony editor { ed, text, bar }
+
+/** While writing, the format buttons sit right on top of the keyboard. */
+function placeBar() {
+  if (!writer?.bar.isConnected) {
+    $("#toast").style.bottom = "";
+    return (writer = null);
+  }
+  const { text, bar } = writer;
+  const vv = window.visualViewport;
+  const on = document.activeElement === text;
+  bar.classList.toggle("on", on);
+  // iPhone: the keyboard covers the page without making it smaller, so measure what is left.
+  const full = document.documentElement.clientHeight;
+  const kb = on && !!vv && vv.scale < 1.1 && full - vv.height > 120;
+  bar.classList.toggle("kb", kb);
+  bar.style.top = kb ? `${Math.round(vv.offsetTop + vv.height - bar.offsetHeight)}px` : "";
+  $("#toast").style.bottom = kb ? `${Math.round(full - vv.offsetTop - vv.height + bar.offsetHeight + 12)}px` : ""; // not behind the keyboard
+  if (!on) return;
+  // Keep the line being written above the buttons
+  const s = getSelection();
+  if (!s.isCollapsed || !text.contains(s.anchorNode)) return;
+  const r = s.getRangeAt(0);
+  const box = r.getClientRects()[0] || (s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement).getBoundingClientRect();
+  const over = box.bottom + 10 - bar.getBoundingClientRect().top;
+  if (over > 0 && box.height < 200) window.scrollBy(0, over);
+}
+window.visualViewport?.addEventListener("resize", () => writer && placeBar());
+window.visualViewport?.addEventListener("scroll", () => writer && placeBar());
+document.addEventListener("selectionchange", () => {
+  if (writer && document.activeElement === writer.text) writer.ed.state();
+});
+
 /** One testimony, to read or (edit) to write. A new one exists only once something is in it. */
 function openTesti(id, { edit = false, from = "me" } = {}) {
   flushTesti();
@@ -3511,14 +3556,15 @@ function openTesti(id, { edit = false, from = "me" } = {}) {
   const blank = { title: "", text: "", day: today(), refs: [], t: 0 };
   let draft = blank; // what the page shows while nothing is stored
   const cur = () => state.testi[id] || draft;
-  const leave = () => { flushTesti(); from === "reader" ? showReader() : openMePage(); };
+  const leave = () => { flushTesti(); $("#toast").hidden = true; from === "reader" ? showReader() : openMePage(); };
   const body = openPage("me", t("lib.testi"), edit ? `<div class="tt-edit">
       <input class="tt-title" id="tt-title" placeholder="${t("testi.titlePh")}" maxlength="120" autocomplete="off" enterkeyhint="next">
       <label class="tt-date"><span id="tt-day"></span>${ICON.chevronDown}<input type="date" id="tt-dayin" aria-label="${t("testi.date")}"></label>
-      <div class="tt-grow" id="tt-grow"><textarea id="tt-text" rows="1" placeholder="${t("testi.textPh")}"></textarea></div>
+      <div class="tt-b tt-write" id="tt-text" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${t("testi.textPh")}" data-ph="${t("testi.textPh")}"></div>
     </div><div id="tt-links"></div>
     <button class="tt-del" id="tt-del">${ICON.trash}<span>${t("testi.delete")}</span></button>
-    <div class="tt-bar"><div><button class="tt-link" data-link>${ICON.link}<span>${t("testi.link")}</span></button><span class="tt-saved" id="tt-saved"></span></div></div>`
+    <div class="tt-bar" id="tt-bar"><div class="tt-fmt" role="toolbar">${FORMATS.map((f) => `<button data-fmt="${f}" aria-label="${t("fmt." + f)}"><i>${FMT_ICON[f]}</i><span>${t("fmt." + f)}</span></button>`).join("")}</div>
+      <div class="tt-foot"><button class="tt-link" data-link>${ICON.link}<span>${t("testi.link")}</span></button><span class="tt-saved" id="tt-saved"></span></div></div>`
     : `<div id="tt-view"></div><div id="tt-links"></div>`, {
     back: { label: t(from === "reader" ? "tab.bible" : "tab.me"), onClick: leave },
     actions: edit ? `<button class="page-text" id="tt-done">${t("act.done")}</button>`
@@ -3568,12 +3614,32 @@ function openTesti(id, { edit = false, from = "me" } = {}) {
   };
 
   if (edit) {
-    const title = $("#tt-title", body), text = $("#tt-text", body), grow = $("#tt-grow", body), dayIn = $("#tt-dayin", body);
+    const title = $("#tt-title", body), text = $("#tt-text", body), bar = $("#tt-bar", body), dayIn = $("#tt-dayin", body);
+    let shown = null; // the text in the box, to tell a change from another device
+    const ed = richEditor(text, {
+      onChange: (s) => { if (s !== shown) put({ text: (shown = s) }, 500); },
+      onState: (on) => {
+        for (const el of $$("[data-fmt]", bar)) {
+          const f = el.dataset.fmt;
+          if (f === "undo" || f === "redo") el.disabled = !on[f];
+          else if (f !== "tidy") el.setAttribute("aria-pressed", !!on[f]);
+        }
+        placeBar();
+      },
+      onTidied: (did) => (did ? toast(t("fmt.tidied"), { ms: 4000, action: t("undo"), onAction: () => text.isConnected && ed.run("undo") }) : toast(t("fmt.neat"))),
+    });
+    writer = { ed, text, bar };
+    bar.onmousedown = (e) => e.target.closest("[data-fmt]") && e.preventDefault(); // the cursor stays in the words
+    bar.onclick = (e) => {
+      const f = e.target.closest("[data-fmt]")?.dataset.fmt;
+      if (f) ed.run(f);
+    };
+    text.onfocus = placeBar;
+    text.onblur = () => setTimeout(placeBar, 50);
     const fill = () => {
       const x = cur();
       if (title.value !== x.title) title.value = x.title;
-      if (text.value !== x.text) text.value = x.text;
-      grow.dataset.v = x.text + "\n";
+      if (shown !== x.text) ed.load((shown = x.text));
       dayIn.value = x.day;
       $("#tt-day", body).textContent = testiLongDay(x.day);
     };
@@ -3581,11 +3647,7 @@ function openTesti(id, { edit = false, from = "me" } = {}) {
     title.onkeydown = (e) => {
       if (e.key !== "Enter" || e.isComposing) return;
       e.preventDefault();
-      text.focus();
-    };
-    text.oninput = () => {
-      grow.dataset.v = text.value + "\n";
-      put({ text: text.value }, 500);
+      ed.focus();
     };
     dayIn.onchange = () => {
       if (dayIn.value) put({ day: dayIn.value });
@@ -3594,16 +3656,17 @@ function openTesti(id, { edit = false, from = "me" } = {}) {
     dayIn.onclick = () => { try { dayIn.showPicker?.(); } catch {} };
     $("#tt-done").onclick = () => {
       flushTesti();
+      $("#toast").hidden = true; // (its 撤销 belongs to the editor)
       state.testi[id] ? openTesti(id, { from }) : leave();
     };
     pageRedraw = () => { fill(); drawLinks(); };
     fill();
-    if (isNew) text.focus();
+    if (isNew) ed.focus();
   } else {
     const draw = () => {
       const x = state.testi[id];
       if (!x) return leave(); // deleted on another device
-      $("#tt-view", body).innerHTML = `<h2 class="tt-t">${esc(testiTitle(x))}</h2><div class="tt-d">${testiLongDay(x.day)}</div><div class="tt-b">${esc(x.text.trim())}</div>`;
+      $("#tt-view", body).innerHTML = `<h2 class="tt-t">${esc(testiTitle(x))}</h2><div class="tt-d">${testiLongDay(x.day)}</div><div class="tt-b">${x.text.trim() ? toHTML(x.text.trim()) : ""}</div>`;
       drawLinks();
     };
     $("#tt-edit").onclick = () => openTesti(id, { edit: true, from });
@@ -3656,7 +3719,7 @@ async function shareTesti(x, passages) {
     const words = [mode !== "en" && z, mode !== "zh" && e].filter(Boolean).join("\n");
     return `${words ? words + "\n" : ""}— ${mode === "en" ? `${enRefName(parseItem(k).b)} ${rangeTail(parseItem(k))}` : itemRef(k)}`;
   });
-  const text = [x.title.trim(), x.text.trim(), ...verses].filter(Boolean).join("\n\n");
+  const text = [x.title.trim(), forChat(x.text.trim()), ...verses].filter(Boolean).join("\n\n");
   if (navigator.share) {
     try { return void (await navigator.share({ text })); } catch (e) { if (e.name === "AbortError") return; }
   }
@@ -4423,7 +4486,7 @@ function redrawWhenFree() {
   clearTimeout(redrawWhenFree.t);
   if (!syncRedraw) return;
   const a = document.activeElement;
-  const busy = (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || !sheet.hidden
+  const busy = (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) || !sheet.hidden
     || document.body.classList.contains("selecting") || document.body.classList.contains("sorting")
     || tts.playing || prayTts.playing || $("#page-body .sel-bar, #page-body .selecting");
   if (busy) return void (redrawWhenFree.t = setTimeout(redrawWhenFree, 1500));

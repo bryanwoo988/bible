@@ -3,6 +3,29 @@
 // once, and Settings → "What's new" lists them all (whatsnew.js).
 export const RELEASES = [
   {
+    v: "1.20.0", date: "2026-12-26",
+    notes: {
+      zh: [
+        "写见证时，键盘上面多了工具列：撤销、重做、小标题、粗体、下划线、列表、引用",
+        "从 Email、PDF 或 Word 贴上的文字，断掉的行会自动接成完整的段落；整理得不对可以按「撤销」",
+        "已经写好的见证：按「编辑」，点一下内容，再按「整理段落」，断行和多余的空行就会整理好",
+        "修正：见证里每一行右边空掉一截、段落参差不齐",
+      ],
+      zht: [
+        "寫見證時，鍵盤上面多了工具列：撤銷、重做、小標題、粗體、下劃線、列表、引用",
+        "從 Email、PDF 或 Word 貼上的文字，斷掉的行會自動接成完整的段落；整理得不對可以按「撤銷」",
+        "已經寫好的見證：按「編輯」，點一下內容，再按「整理段落」，斷行和多餘的空行就會整理好",
+        "修正：見證裡每一行右邊空掉一截、段落參差不齊",
+      ],
+      en: [
+        "Writing a testimony: a toolbar above the keyboard with undo, redo, headings, bold, underline, lists and quotes",
+        "Text pasted from an e-mail, a PDF or Word is joined back into whole paragraphs; tap Undo if you want it as it was",
+        "For a testimony you already have: tap Edit, tap the text, then Tidy, and broken lines and extra blank lines are put right",
+        "Fixed: lines in a testimony that broke early and left ragged paragraphs",
+      ],
+    },
+  },
+  {
     v: "1.19.0", date: "2026-12-25",
     notes: {
       zh: [

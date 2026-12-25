@@ -128,6 +128,8 @@ const check = (ok, msg) => { if (!ok) { console.log("FAIL " + msg); failed++; } 
         await p.click("#tt-edit");
         await p.waitForSelector("#tt-links .pr-v .t");
         await audit("testi-edit");
+        await p.click("#tt-text");
+        await audit("testi-write");
         await p.click("[data-link]");
         await audit("testi-link");
         await p.click('[data-way="mine"]');

@@ -63,7 +63,7 @@ const until = async (fn, ms = 6000) => {
     check(await p.isVisible("[data-new]") && !Object.keys(await testi(p)).length, "完成 with nothing written goes back and keeps nothing");
     await p.click("[data-new]");
     await p.keyboard.type("那天晚上我睡不着。后来心里忽然很平安。\n<b>第二行</b>");
-    check(await until(async () => (await only(p))?.text.includes("第二行")), "saved while typing");
+    check(await until(async () => (await only(p))?.text.includes("<b>第二行")), "saved while typing");
     check((await p.textContent("#tt-saved")).includes("已自动保存"), "and says so");
     // Typed, and the app is left at once
     await p.keyboard.type("！");
