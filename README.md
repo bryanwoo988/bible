@@ -13,7 +13,7 @@ A simple bilingual (Chinese / English) Bible app that installs on a phone's home
 - **标记**: press and hold to select any words, even across verses, then highlight or underline in 5 colours, add a note, copy or save; whole verses can be marked too
 - **导读**: an introduction to every book in Chinese and English (author, date, theme, summary, key verse, outline)
 - **收藏** (under 我的): save verses and prayer passages into your own folders (create, rename, delete, drag to reorder, add a verse by typing its reference; 选择 or a long press picks several to move, copy, delete or merge into one passage); old bookmarks are in 未分类
-- **见证** (under 我的): write testimonies freely (saved while typing, optional title, a date that can be changed) and link verses later by reference, by words, from the book list or from saved passages and highlights; a heart in the reader marks linked verses; share as text
+- **见证** (under 我的): write testimonies freely (headings, bold, underline, lists and quotes from a toolbar above the keyboard, kept as lightly marked plain text by `js/rich.js`; pasted text with broken lines is joined into paragraphs; saved while typing, optional title, a date that can be changed) and link verses later by reference, by words, from the book list or from saved passages and highlights; a heart in the reader marks linked verses; share as text
 - **历史** (under 我的): a reading log by date and time, showing book, chapter and verse
 - **界面语言**: English, 简体中文 or 繁體中文, chosen on first launch
 - **设定**: font size, light/dark mode, versions, read-aloud voices, backup and restore
@@ -61,6 +61,7 @@ python3 -m http.server 8765
 `node test/toolbar.js [shots-dir]` checks Settings → the toolbar for selected verses: dragging a button to a new place, turning one off, the preview, the reader's bar after reopening, and reset; and that the colour dots fit on small phones in English.
 `node test/features.js` walks through the rest: chapters and tabs, Bible search (Chinese, English, references), verse and word notes, highlights and undo, copy, the book introduction, versions, languages, font size and display, backup and restore on another phone, and clearing history.
 `node test/testi.js [shots-dir]` checks 见证: writing, saving while typing, dates, linking and unlinking verses in every way, hearts in the reader, search, sharing, delete and undo, backup, and merging edits from two devices.
+`node test/rich.js [shots-dir]` checks the testimony editor: every format button, Enter and Backspace, undo and redo, pasting and tidying broken lines, the toolbar above the keyboard, reading and sharing.
 `node test/folder-select.js` checks 选择 in a folder: select all, move, copy, merge into one passage and delete.
 
 After editing `js/strings/zhs.js` or `js/intro.js`, regenerate the 繁體 files (needs `pip install opencc-python-reimplemented`):
