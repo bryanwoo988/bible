@@ -3,6 +3,14 @@
 // once, and Settings → "What's new" lists them all (whatsnew.js).
 export const RELEASES = [
   {
+    v: "1.20.2", date: "2026-12-26",
+    notes: {
+      zh: ["修正：在 iPhone 上编辑见证时，键盘一出来画面就跳到最后、上面的标题栏不见、看不到工具列。现在标题栏留在上面，工具列贴在键盘上面，文字留在你点的地方"],
+      zht: ["修正：在 iPhone 上編輯見證時，鍵盤一出來畫面就跳到最後、上面的標題列不見、看不到工具列。現在標題列留在上面，工具列貼在鍵盤上面，文字留在你點的地方"],
+      en: ["Fixed: editing a testimony on iPhone, the page jumped to the end when the keyboard came up, the title bar disappeared and the toolbar could not be seen. The title bar now stays on top, the toolbar sits on the keyboard, and the words stay where you tapped"],
+    },
+  },
+  {
     v: "1.20.1", date: "2026-12-26",
     notes: {
       zh: ["修正：更新后有时新旧版本混在一起，见证的输入框变得很小、段落挤在一起、看不到工具列。现在每个文件都核对过，才会换成新版本"],

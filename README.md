@@ -53,6 +53,8 @@ python3 -m http.server 8765
 
 `node test/folders.js` checks 收藏: saving into folders, creating, renaming, reordering and deleting them, and old bookmarks moving to 未分类.
 `node test/pray-filter.js` checks a prayer topic's filters (有小记, 没小记, 已蒙应允) sorting by 小记 date or by when a passage was added, and 逐段默念 following them.
+`node test/kb.js` checks writing a long testimony with the phone's keyboard up (imitated): title bar on top, format buttons on the keyboard, nothing jumps.
+
 `node test/sweep.js` opens every page in 简体, 繁體 and English, light and dark, on a small phone, and checks for JS errors, anything spilling out of its box and untranslated text.
 `node test/undo.js` checks that deleting a note, a highlight or a saved passage offers 撤销 for 3 seconds.
 `node test/sync.js` checks Google sign-in and sync between a phone and an iPad (Firebase replaced by `test/fake-firebase.js`): data going up on first sign-in, another device's edits reaching an open page, deletes, changes made on both at once, and signing out.
