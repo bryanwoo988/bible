@@ -201,6 +201,23 @@ Thank you`;
     await p.click("#tt-done");
     check((await p.evaluate(() => document.querySelector("#toast").style.bottom)) === "", "later messages are back in their usual place");
     await shot("r3-read.png");
+    // Underline inside bold: one bold stretch in the stored text, and it reads back the same
+    const nested = await p.evaluate(async () => {
+      const { richEditor, toHTML } = await import("./js/rich.js");
+      const el = document.createElement("div");
+      el.contentEditable = "true";
+      document.body.append(el);
+      let got = null;
+      const ed = richEditor(el, { onChange: (s) => (got = s), onState() {}, onTidied() {} });
+      const read = (html) => { el.innerHTML = html; el.dispatchEvent(new InputEvent("input", { inputType: "insertText", bubbles: true })); return got; };
+      const out = [read("<p>I had to <b>carry <u>everything</u> on</b> my own</p>"), read("<p><u>all <b>of</b> it</u></p>"), read("<h3>Head <b>bold</b></h3>")];
+      ed.load(out[0]);
+      const back = read(el.innerHTML);
+      el.remove();
+      return [...out, back, toHTML(out[0])];
+    });
+    check(nested[0] === "I had to **carry __everything__ on** my own" && nested[3] === nested[0] && nested[4] === "<p>I had to <b>carry <u>everything</u> on</b> my own</p>", "underline inside bold is kept as one bold stretch", nested);
+    check(nested[1] === "__all __**__of__**__ it__" && nested[2] === "## Head bold", "bold inside underline, and a heading stays plain", nested);
     check(!errors.length, "no JS errors", errors);
   } catch (e) {
     check(false, e.stack);

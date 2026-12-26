@@ -57,8 +57,33 @@ function loadFolders() {
 }
 
 function loadTesti() {
-  const x = load("testi", {});
-  return x && typeof x === "object" && !Array.isArray(x) ? x : {};
+  return soundTesti(load("testi", {}));
+}
+
+/**
+ * Testimonies as the app expects them, whatever the disk or the cloud held: one damaged
+ * entry (no title, no date) must not break the whole list.
+ */
+export function soundTesti(all) {
+  const out = {};
+  if (!all || typeof all !== "object" || Array.isArray(all)) return out;
+  const two = (n) => String(n).padStart(2, "0");
+  for (const [id, x] of Object.entries(all)) {
+    if (!x || typeof x !== "object" || Array.isArray(x) || (typeof x.text !== "string" && typeof x.title !== "string")) continue;
+    const t = Number.isFinite(x.t) && x.t >= 0 ? x.t : 0;
+    const d = new Date(t || Date.now());
+    out[id] = {
+      ...x, t,
+      title: typeof x.title === "string" ? x.title : "",
+      text: typeof x.text === "string" ? x.text : "",
+      day: typeof x.day === "string" && /^\d{4}-\d\d-\d\d$/.test(x.day) ? x.day : `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`,
+      refs: Array.isArray(x.refs) ? x.refs.filter((k) => {
+        const m = typeof k === "string" && k.match(/^(\d+)\.(\d+)\.(\d+)(?:-(\d+))?$/);
+        return m && +m[1] < 66 && +m[2] >= 1 && +m[2] <= 150 && +m[3] >= 1 && +m[3] <= 200 && (!m[4] || (+m[4] >= +m[3] && +m[4] <= 200));
+      }) : [],
+    };
+  }
+  return out;
 }
 
 function loadPray() {

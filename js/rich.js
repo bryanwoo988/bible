@@ -155,12 +155,17 @@ export function richEditor(el, { onChange, onState, onTidied }) {
   const lineText = (x) => {
     const out = runs(x, false, false, []);
     if (out.at(-1)?.br) out.pop(); // the <br> that keeps an empty line open
-    const plainHead = x.nodeName === "H3";
-    return out.map((r) => {
-      if (r.br || !r.s.trim()) return r.s;
-      const s = r.u ? `__${r.s}__` : r.s;
-      return r.b && !plainHead ? `**${s}**` : s;
-    }).join("");
+    const bold = (r) => r.b && x.nodeName !== "H3"; // (a heading is bold already)
+    const under = (r) => (r.u && r.s.trim() ? `__${r.s}__` : r.s);
+    let s = "";
+    for (let i = 0; i < out.length; ) {
+      if (out[i].br || !bold(out[i])) { s += out[i].br ? out[i].s : under(out[i]); i++; continue; }
+      // Bold words next to each other are one bold stretch, whatever is underlined inside
+      let inner = "";
+      for (; i < out.length && !out[i].br && bold(out[i]); i++) inner += under(out[i]);
+      s += inner.trim() ? `**${inner}**` : inner;
+    }
+    return s;
   };
   const flat = () => [...el.children].flatMap((x) => (x.nodeName === "UL" ? [...x.children] : [x]));
   const text = () => {
