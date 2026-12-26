@@ -3517,40 +3517,79 @@ const FMT_ICON = {
   quote: '<svg viewBox="0 0 24 24"><path d="M5 5v14M10 7h10M10 12h10M10 17h7"/></svg>',
   tidy: '<svg viewBox="0 0 24 24"><path d="M4 6h16M4 10h16M4 14h16M4 18h9"/></svg>',
 };
-let writer = null; // the open testimony editor { ed, text, bar, told: its 撤销 message is showing }
+let writer = null; // the open testimony editor { ed, text, bar, since: when it was tapped, told: its 撤销 message is showing }
 
-/** Another page: the editor's 撤销 message goes with it. */
+/** Another page: the editor's 撤销 message and its writing layout go with it. */
 function leaveWriter() {
   if (!writer) return;
   if (writer.told) $("#toast").hidden = true;
   $("#toast").style.bottom = "";
+  writeBox(false);
+  if (writer.bar.parentElement === $("#page")) writer.bar.remove();
   writer = null;
 }
 
+/**
+ * With the phone's keyboard up, the page becomes a box exactly as large as what the keyboard
+ * leaves: title bar, the words (scrolling inside), the format buttons. Nothing depends on
+ * where the phone moves the window to, which iPhones do in their own ways.
+ */
+function writeBox(on, vv) {
+  const page = $("#page"), body = $("#page-body"), cl = document.body.classList;
+  const was = cl.contains("writing");
+  const size = () => {
+    page.style.top = on ? `${Math.round(vv.top)}px` : "";
+    page.style.height = on ? `${Math.round(vv.height)}px` : "";
+  };
+  if (on && !was) {
+    const y = window.scrollY; // the words stay where they are on the screen
+    cl.add("writing");
+    page.append(writer.bar);
+    size();
+    body.scrollTop = y;
+  } else if (!on && was) {
+    const y = body.scrollTop;
+    cl.remove("writing");
+    if (writer.text.isConnected) body.append(writer.bar);
+    size();
+    window.scrollTo(0, y);
+  } else size();
+}
+
+const KB_KEY = "bible.kbh"; // how tall this phone's keyboard was last time
 /** While writing, the format buttons sit right on top of the keyboard. */
-function placeBar() {
-  if (!writer?.bar.isConnected) {
-    $("#toast").style.bottom = "";
-    return (writer = null);
-  }
+function placeBar(reveal = true) {
+  if (!writer) return;
+  if (!writer.text.isConnected) return leaveWriter();
   const { text, bar } = writer;
   const vv = window.visualViewport;
   const on = document.activeElement === text;
   bar.classList.toggle("on", on);
   // iPhone: the keyboard covers the page without making it smaller, so measure what is left.
   const full = document.documentElement.clientHeight;
-  const kb = on && !!vv && vv.scale < 1.1 && full - vv.height > 120;
-  bar.classList.toggle("kb", kb);
-  bar.style.top = kb ? `${Math.round(vv.offsetTop + vv.height - bar.offsetHeight)}px` : "";
+  const real = on && !!vv && vv.scale < 1.1 && full - vv.height > 120;
+  let was = 0;
+  try {
+    if (real) localStorage.setItem(KB_KEY, Math.round(full - vv.height));
+    was = +localStorage.getItem(KB_KEY) || 0;
+  } catch {}
+  // Just tapped, keyboard on its way up: make room at once, so the phone has no reason to move the page
+  const soon = on && !real && was > 120 && was < full - 200 && Date.now() - writer.since < 1200;
+  const kb = real || soon;
+  writeBox(kb, kb && (real ? { top: vv.offsetTop, height: vv.height } : { top: 0, height: full - was }));
   $("#toast").style.bottom = on ? `${Math.round(full - bar.getBoundingClientRect().top + 12)}px` : ""; // not behind the keyboard or the buttons
-  if (!on) return;
-  // Keep the line being written above the buttons
+  if (!on || !reveal) return;
+  // Keep the line being written in sight, above the buttons
   const s = getSelection();
   if (!s.isCollapsed || !text.contains(s.anchorNode)) return;
   const r = s.getRangeAt(0);
   const box = r.getClientRects()[0] || (s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement).getBoundingClientRect();
+  if (box.height >= 200) return;
   const over = box.bottom + 10 - bar.getBoundingClientRect().top;
-  if (over > 0 && box.height < 200) window.scrollBy(0, over);
+  if (!kb) return void (over > 0 && window.scrollBy(0, over));
+  const body = $("#page-body"), under = body.getBoundingClientRect().top + 6 - box.top;
+  if (over > 0) body.scrollTop += over;
+  else if (under > 0) body.scrollTop -= under;
 }
 window.visualViewport?.addEventListener("resize", () => writer && placeBar());
 window.visualViewport?.addEventListener("scroll", () => writer && placeBar());
@@ -3647,7 +3686,11 @@ function openTesti(id, { edit = false, from = "me" } = {}) {
       const f = e.target.closest("[data-fmt]")?.dataset.fmt;
       if (f) ed.run(f);
     };
-    text.onfocus = placeBar;
+    text.onfocus = () => {
+      writer.since = Date.now();
+      placeBar(false); // (the cursor is still where it was before this tap)
+      setTimeout(placeBar, 1250); // no keyboard came up after all (a real keyboard is attached)
+    };
     text.onblur = () => setTimeout(placeBar, 50);
     const fill = () => {
       const x = cur();
