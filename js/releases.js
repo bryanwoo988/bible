@@ -3,6 +3,14 @@
 // once, and Settings → "What's new" lists them all (whatsnew.js).
 export const RELEASES = [
   {
+    v: "1.20.3", date: "2026-12-26",
+    notes: {
+      zh: ["第一次打开 app 更快了", "修正：见证里在粗体字中间再加下划线，重新打开后记号可能乱掉", "一篇损坏的见证不会再让整个见证列表打不开"],
+      zht: ["第一次開啟 app 更快了", "修正：見證裡在粗體字中間再加底線，重新開啟後記號可能亂掉", "一篇損壞的見證不會再讓整個見證列表打不開"],
+      en: ["The app opens faster the first time", "Fixed: underlining words inside bold text in a testimony could leave stray marks after reopening", "One damaged testimony can no longer stop the whole list from opening"],
+    },
+  },
+  {
     v: "1.20.2", date: "2026-12-26",
     notes: {
       zh: ["修正：在 iPhone 上编辑见证时，键盘一出来画面就跳到最后、上面的标题栏不见、看不到工具列。现在标题栏留在上面，工具列贴在键盘上面，文字留在你点的地方"],

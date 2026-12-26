@@ -6,7 +6,7 @@
 // what the cloud has, and what both had at the last sync ("base"). So an edit or
 // a delete on one device is kept even when another device changed other things
 // meanwhile, and nothing needs to remember deletions separately.
-import { state, persist, onPersist } from "./store.js";
+import { state, persist, onPersist, soundTesti } from "./store.js";
 
 const CONFIG = {
   apiKey: "AIzaSyAK_kLiJZXl7ZZ2WM85WAGDZnQ10s98i9k",
@@ -387,9 +387,7 @@ function shape(key, v) {
       added: isObj(v.added) ? v.added : {},
     };
   }
-  if (key === "testi") {
-    return Object.fromEntries(Object.entries(isObj(v) ? v : {}).filter(([, x]) => isObj(x) && typeof x.text === "string" && Array.isArray(x.refs)));
-  }
+  if (key === "testi") return soundTesti(v);
   return isObj(v) ? v : {};
 }
 

@@ -33,7 +33,9 @@ const KB = 336;
       sessionStorage.s = 1;
       localStorage.setItem("bible.settings", JSON.stringify({ onboarded: true, ui: "en", zh: "cuv", en: "niv", listen: false, libTab: "testi" }));
       localStorage.setItem("bible.seenVersion", "9.9.9");
-      localStorage.setItem("bible.testi", JSON.stringify({ a: { title: "Long", text: LONG, day: "2026-12-25", refs: ["45.14.49"], t: 1 } }));
+      localStorage.setItem("bible.testi", JSON.stringify({ a: { title: "Long", text: LONG, day: "2026-12-25", refs: ["45.14.49"], t: 1 },
+        // damaged ones (an old backup, another app's mistake) must not break the list
+        bad: { text: "Damaged but readable", refs: "no" }, junk: 5, none: {} }));
     }, LONG);
     const p = await ctx.newPage();
     p.on("pageerror", (e) => errors.push(e.message));
@@ -77,6 +79,7 @@ const KB = 336;
     await p.waitForSelector(".v");
     await wait(2300);
     await p.click('[data-nav="me"]');
+    check((await p.$$("[data-testi]")).length === 2 && (await p.textContent('[data-testi="bad"]')).includes("Damaged but readable"), "a damaged testimony still shows, and the list with it", await p.$$eval("[data-testi]", (x) => x.map((e) => e.dataset.testi)));
     await p.click('[data-testi="a"]');
     await p.click("#tt-edit");
     await p.waitForSelector("#tt-text p");
