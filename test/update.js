@@ -14,6 +14,7 @@ fs.mkdirSync(path.join(D, "data"));
 for (const v of ["cuv", "niv"]) execSync(`cp -r "${SRC}/data/${v}" "${D}/data/${v}"`);
 
 let cur = fs.readFileSync(path.join(D, "js/releases.js"), "utf8").match(/v: "([\d.]+)"/)[1];
+const stamp = () => execSync(`node "${path.join(SRC, "tools/stamp.js")}" "${D}"`);
 // Publish a new patch version: a release entry on top, and the matching worker version.
 const publish = () => {
   const [a, b, c] = cur.split(".").map(Number);
@@ -23,11 +24,13 @@ const publish = () => {
     `export const RELEASES = [\n  { v: "${cur}", date: "2026-12-05", notes: { zh: ["测试"], zht: ["測試"], en: ["test"] } },\n`));
   const sw = path.join(D, "sw.js");
   fs.writeFileSync(sw, fs.readFileSync(sw, "utf8").replace(/const VERSION = "v[\d.]+"/, `const VERSION = "v${cur}"`));
+  stamp();
 };
 
 const srv = spawn("python3", ["-m", "http.server", "8771"], { cwd: D, stdio: "ignore" });
 (async () => {
   await sleep(800);
+  ok("sw.js has the fingerprint of every app file (else: node tools/stamp.js)", (() => { try { execSync(`node "${path.join(SRC, "tools/stamp.js")}" --check`, { stdio: "ignore" }); return true; } catch { return false; } })());
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
   const p = await ctx.newPage();
@@ -124,6 +127,23 @@ const srv = spawn("python3", ["-m", "http.server", "8771"], { cwd: D, stdio: "ig
   await navigated(() => p.evaluate(() => __vis(false))); await dismiss();
   ok("coming back to the app: new version right away", (await ver()) === cur, await ver());
   ok("… still on the same prayer passage (2 / 4)", (await p.textContent("#page-title")) === "2 / 4", await p.textContent("#page-title"));
+
+  // The server still hands out the old copy of one file for a while: wait, never mix
+  const css = path.join(D, "css/app.css"), oldCss = fs.readFileSync(css, "utf8");
+  const had = cur;
+  fs.writeFileSync(css, oldCss + "\n:root { --mixed: 1; }\n");
+  publish();
+  fs.writeFileSync(css, oldCss);
+  await swUpdate().catch(() => {}); await sleep(8000);
+  await p.goto("http://localhost:8771/"); await p.waitForSelector("#bottomnav"); await sleep(1000);
+  const caches1 = await p.evaluate(() => caches.keys());
+  ok("one file is still the old one: the phone stays on the version it has", (await ver()) === had && caches1.filter((k) => k.includes("shell")).length === 1, [await ver(), caches1]);
+  fs.writeFileSync(css, oldCss + "\n:root { --mixed: 1; }\n");
+  await sleep(6500); // (the check made when opening gives up)
+  await swUpdate().catch(() => {}); await settled(); await sleep(1500);
+  await p.goto("http://localhost:8771/"); await sleep(1500); await dismiss();
+  ok("… once the server has them all: the new version, style and program together", (await ver()) === cur && (await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--mixed").trim())) === "1", await ver());
+  ok("the browser keeps no copies of its own", await p.evaluate(async () => (await fetch("js/app.js")).headers.get("cache-control")) === "no-cache");
 
   // 7) offline: still opens from the saved copy
   srv.kill(); await sleep(300);

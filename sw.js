@@ -6,7 +6,7 @@
 const PREFIX = "bible-";
 // Must be "v" + the app version at the top of js/releases.js: the open app compares
 // the two to tell whether a newly installed worker is a newer version than itself.
-const VERSION = "v1.20.0";
+const VERSION = "v1.20.1";
 const SHELL = `${PREFIX}shell-${VERSION}`;
 const DATA = `${PREFIX}data-v1`; // bump only when the text files change
 // Firebase (only loaded for people who sign in) is kept across app updates instead of
@@ -17,39 +17,67 @@ const VENDOR = `${PREFIX}vendor-firebase-13.4`;
 const LEGACY_SHELL = /^shell-v\d+$/;
 const LEGACY_DATA = "data-v1";
 
-const SHELL_FILES = [
-  "./",
-  "index.html",
-  "css/app.css",
-  "js/app.js",
-  "js/books.js",
-  "js/intro.js",
-  "js/intro-zht.js",
-  "js/i18n.js",
-  "js/strings/zhs.js",
-  "js/strings/zht.js",
-  "js/strings/en.js",
-  "js/store.js",
-  "js/sync.js",
-  "js/share.js",
-  "js/rich.js",
-  "js/versions.js",
-  "js/search.js",
-  "js/prayers.js",
-  "js/releases.js",
-  "whatsnew.js",
-  "qr.svg",
-  "manifest.webmanifest",
-  "icons/icon-192.png",
-  "icons/icon-512.png",
-  "icons/apple-touch-icon.png",
-  "icons/logo.png",
-  "icons/favicon-64.png",
-];
+// Every file of the app and its fingerprint, written by tools/stamp.js (run it before each release).
+const SHELL_FILES = {
+  "./": "551e2d71407edb27",
+  "index.html": "551e2d71407edb27",
+  "css/app.css": "7649c013a25e9059",
+  "js/app.js": "27bee763042a73ee",
+  "js/books.js": "f58e46021aa857ee",
+  "js/intro.js": "8ef2f2d14f5fc6bc",
+  "js/intro-zht.js": "fdf3c487597ede05",
+  "js/i18n.js": "6ef88c9b039fd9b3",
+  "js/strings/zhs.js": "e794ffd7bb1aef64",
+  "js/strings/zht.js": "9bd9050b0dabe593",
+  "js/strings/en.js": "123734bf96b1a7b2",
+  "js/store.js": "7d5450e41de564c5",
+  "js/sync.js": "0f066a705fc58765",
+  "js/share.js": "624a7bd45cd755e4",
+  "js/rich.js": "7ad67de3c19f99e9",
+  "js/versions.js": "38918a3d0e8f3a03",
+  "js/search.js": "10b4210ab6091e41",
+  "js/prayers.js": "da7e48d753948d27",
+  "js/releases.js": "7c5d40e0b9d5eef2",
+  "whatsnew.js": "82d79f8537433465",
+  "qr.svg": "0a3548684dcba013",
+  "manifest.webmanifest": "24481e0406f66a23",
+  "icons/icon-192.png": "0d6aec0c51775a9f",
+  "icons/icon-512.png": "45e720c8b0dd9412",
+  "icons/apple-touch-icon.png": "1fc446dcf7115a03",
+  "icons/logo.png": "d184b7307b9aceed",
+  "icons/favicon-64.png": "7d0f5289364b8e5d",
+};
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const hashOf = async (buf) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", buf))].slice(0, 8).map((x) => x.toString(16).padStart(2, "0")).join("");
+
+/**
+ * One file of this version, straight from the server. For some minutes after an update the
+ * server can still hand out the old copy of a file: then ask again, and in the end give up,
+ * so that this version is not put in now (the app tries again later) rather than mixed.
+ */
+async function getFile(name, want) {
+  for (let i = 0; ; i++) {
+    const res = await fetch(`${name}${i ? `?v=${VERSION}-${Date.now()}` : ""}`, { cache: "reload" });
+    const buf = res.ok && (await res.arrayBuffer());
+    if (buf && (await hashOf(buf)) === want) {
+      // "no-cache": the browser must ask this worker each time, and not keep a copy of its
+      // own that would still be there after the next update.
+      return new Response(buf, { headers: { "Content-Type": res.headers.get("Content-Type") || "", "Cache-Control": "no-cache" } });
+    }
+    if (i === 3) throw new Error(`${name} is not the ${VERSION} one yet`);
+    await sleep(1000 * (i + 1));
+  }
+}
 
 self.addEventListener("install", (e) => {
-  // Straight from the server (not the browser's HTTP cache), so a new version is really new.
-  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(SHELL_FILES.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
+  e.waitUntil((async () => {
+    // All of them first, then into the cache
+    const files = await Promise.all(Object.entries(SHELL_FILES).map(async ([name, want]) => [name, await getFile(name, want)]));
+    const shell = await caches.open(SHELL);
+    await Promise.all(files.map(([name, res]) => shell.put(name, res)));
+    await self.skipWaiting();
+  })());
 });
 
 // The page asks which version this worker is, to know whether it is newer than itself.

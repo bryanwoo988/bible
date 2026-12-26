@@ -60,7 +60,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     check((await phone.textContent(".acct .who b")) === "Bryan Woo" && (await phone.textContent(".acct .who small")) === "you@gmail.com", "signed in: name and email in Settings");
     check(await phone.isVisible(".navav img"), "the photo in the bottom bar");
     check(await until(() => cloud.docs(ME.uid).notes?.["42.3.16"]?.text === "手机上写的笔记"), "the phone's note is in the cloud");
-    check(cloud.docs(ME.uid).marks?.["42.3.17"]?.hl === "yellow" && cloud.docs(ME.uid).history?.length === 1, "and its highlight and history");
+    check(await until(() => cloud.docs(ME.uid).marks?.["42.3.17"]?.hl === "yellow" && cloud.docs(ME.uid).history?.length === 1), "and its highlight and history");
     await until(async () => (await phone.textContent("#acct-st")).includes("已同步"));
     check((await phone.textContent("#acct-st")).includes("已同步") && (await phone.textContent("#acct-sub")).includes("刚刚同步"), "✓ 已同步 · 刚刚同步");
     await phone.evaluate(() => window.scrollTo(0, 0));
