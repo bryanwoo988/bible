@@ -168,6 +168,84 @@ const reading = (p) => p.evaluate(() => document.querySelector("#page").hidden);
     check(!p.errors.length, "no JS errors on the first run", p.errors);
     await p.context().close();
 
+    // ================= 主题 =================
+    p = await open(b, { tabs: [{ b: 42, c: 3, v: 16 }] });
+    await p.evaluate(() => { localStorage.setItem("bible.folders", JSON.stringify([{ id: "inbox", name: "", items: [] }, { id: "f1", name: "探访病人", items: ["18.23.1-4", "58.5.14-16"] }])); });
+    await p.reload();
+    await p.waitForSelector(".v .t");
+    await wait(2300);
+    await p.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await p.click("#btn-ref");
+    await p.click('[data-test="theme"]');
+    await p.waitForSelector('[data-theme="t:peace"]');
+    check((await p.$$('[data-theme^="t:"]')).length === 15, "主题: the 15 common themes");
+    check((await p.textContent('[data-theme="f:f1"]')).includes("探访病人") && !(await p.$('[data-theme="f:inbox"]')), "… and my own folders (the empty 未分类 is left out)");
+    await shots && p.screenshot({ path: path.join(shots, "t1-themes.png") });
+    // every passage of every theme is in the Bible, and no theme is thin
+    const odd = await p.evaluate(async () => {
+      const { TOPICS } = await import("./js/topics.js");
+      const { getChapter } = await import("./js/versions.js").catch(() => ({}));
+      const bad = [];
+      for (const x of TOPICS) {
+        if (x.refs.length < 6 || new Set(x.refs).size !== x.refs.length) bad.push(x.id + " thin or repeated");
+        for (const k of x.refs) {
+          const m = /^(\d+)\.(\d+)\.(\d+)(?:-(\d+))?$/.exec(k);
+          if (!m) { bad.push(k); continue; }
+          if (!getChapter) continue;
+          const ch = await getChapter("cuv", +m[1], +m[2]).catch(() => null);
+          if (!ch || +(m[4] || m[3]) > ch.length || (m[4] && +m[4] <= +m[3])) bad.push(x.id + " " + k);
+        }
+      }
+      return [bad, !!getChapter];
+    });
+    check(!odd[0].length && odd[1], "every passage of every theme exists", odd);
+
+    await p.click('[data-theme="t:peace"]');
+    await p.waitForFunction(() => [...document.querySelectorAll(".th-v")].every((e) => e.querySelector(".th-t").textContent.length > 8));
+    check((await p.textContent("#page-title")) === "平安" && (await p.$$(".th-v")).length === 10, "tap 平安: its 10 passages");
+    const first = await p.textContent(".th-v");
+    check(first.includes("约翰福音 14:27") && first.includes("我留下平安给你们"), "… each written out", first.slice(0, 40));
+    await shots && p.screenshot({ path: path.join(shots, "t2-theme.png") });
+    await p.click('[data-th="copy"]');
+    const clip = await p.evaluate(() => navigator.clipboard.readText());
+    check(clip.startsWith("平安") && clip.includes("— 约翰福音 14:27") && clip.includes("— 诗篇 29:11") && clip.includes("我留下平安给你们"), "全部复制: the name, the words and where each is from", clip.slice(0, 80));
+    await p.click('[data-th="save"]');
+    let fs = await p.evaluate(() => JSON.parse(localStorage.getItem("bible.folders")));
+    check(fs.length === 3 && fs[2].name === "平安" && fs[2].items.length === 10, "加到我的: a folder 平安 with the 10 passages", fs.map((f) => f.name + f.items.length));
+    await p.click('[data-th="save"]');
+    fs = await p.evaluate(() => JSON.parse(localStorage.getItem("bible.folders")));
+    check(fs.length === 3 && fs[2].items.length === 10, "… twice does not double it");
+    await p.click('.th-v[data-k="49.4.6-7"]');
+    await wait(500);
+    at = await place(p);
+    check((await reading(p)) && at[0] === "腓立比书" && at[1] === "4" && at[2][0].v === 6 && at[2].length === 1, "tap a passage: reading 腓立比书 4 at verse 6", at);
+
+    await p.click("#btn-ref");
+    await p.click('[data-test="theme"]');
+    check(!!(await p.$('[data-theme^="f:"]:has-text("平安")')), "the new folder is among my themes");
+    await p.click("[data-newtab]");
+    await p.click('[data-theme="f:f1"]');
+    await p.waitForFunction(() => [...document.querySelectorAll(".th-v")].every((e) => e.querySelector(".th-t").textContent.length > 8));
+    check((await p.$$(".th-v")).length === 2 && (await p.textContent(".th-v")).includes("耶和华是我的牧者"), "my own theme: its passages written out");
+    await p.click('.th-v[data-k="58.5.14-16"]');
+    await wait(500);
+    at = await place(p);
+    check(at[2].length === 2 && at[2][1].b === 58 && at[2][0].b === 49, "with 开在新分页 on: opens in a new tab", at);
+    await p.click("#btn-ref");
+    await p.click('[data-test="theme"]');
+    await p.click('[data-theme="f:f1"]');
+    await p.click('[data-th="manage"]');
+    check((await p.textContent("#page-back-label")) === "主题" && !!(await p.$("#fav-ref")), "整理: the folder's own page, where passages are added and sorted");
+    await p.click("#page-back");
+    check(await p.isVisible("#pk-themes"), "… and back to the themes");
+    await p.click("[data-new-theme]");
+    await p.fill("#pk-theme-new input", "小组开场");
+    await p.press("#pk-theme-new input", "Enter");
+    fs = await p.evaluate(() => JSON.parse(localStorage.getItem("bible.folders")));
+    check(fs.length === 4 && fs[3].name === "小组开场" && !!(await p.$("#fav-ref")), "＋ 新主题: a new folder, open to add passages");
+    check(!p.errors.length, "no JS errors", p.errors);
+    await p.context().close();
+
     // ---- English: names in full, not short forms ----
     p = await open(b, { ui: "en", tabs: [{ b: 45, c: 1, v: 1 }] });
     await p.click("#btn-ref");
@@ -185,13 +263,13 @@ const reading = (p) => p.evaluate(() => document.querySelector("#page").hidden);
       const page = document.querySelector("#page");
       const vis = (el) => el.offsetParent !== null || getComputedStyle(el).position === "fixed";
       if (document.documentElement.scrollWidth > innerWidth + 1) bad.push("page wider than the screen " + document.documentElement.scrollWidth);
-      for (const el of document.querySelectorAll(page.hidden ? ".topbar button" : ".pk-steps button, .pk-books button, .pk-nums button, .pk-whole, .pk-new, .testament-tabs button, .page-head button, .page-head h1")) {
+      for (const el of document.querySelectorAll(page.hidden ? ".topbar button" : ".pk-steps button, .pk-books button, .pk-nums button, .pk-whole, .pk-new, .pk-themes button, .th-bar button, .th-v, .testament-tabs button, .page-head button, .page-head h1")) {
         if (!vis(el)) continue;
         const r = el.getBoundingClientRect();
         if (r.left < -0.5 || r.right > innerWidth + 0.5) bad.push(`${el.textContent.trim().slice(0, 12)} leaves the screen`);
         if (r.width < 24 || r.height < 24) bad.push(`${el.textContent.trim().slice(0, 12)} too small to tap ${Math.round(r.width)}x${Math.round(r.height)}`);
         // words cut off inside a tile
-        for (const t of el.matches(".pk-books button, .pk-nums button, .pk-whole") ? [el] : el.querySelectorAll("b, span")) if (t.scrollWidth > t.clientWidth + 1 && !t.closest(".pk-steps") && t.id !== "ver-label" && !t.closest(".ver-pill")) bad.push(`${t.textContent.trim().slice(0, 14)} is cut ${t.scrollWidth}>${t.clientWidth}`);
+        for (const t of el.matches(".pk-books button, .pk-nums button, .pk-whole, .th-bar button, .pk-themes b, .testament-tabs button") ? [el] : el.querySelectorAll("b, span")) if (t.scrollWidth > t.clientWidth + 1 && !t.closest(".pk-steps") && t.id !== "ver-label" && !t.closest(".ver-pill")) bad.push(`${t.textContent.trim().slice(0, 14)} is cut ${t.scrollWidth}>${t.clientWidth}`);
       }
       // tiles of one grid must not overlap
       const tiles = [...document.querySelectorAll(".pk-books button, .pk-nums button")].filter(vis).map((e) => e.getBoundingClientRect());
@@ -214,6 +292,14 @@ const reading = (p) => p.evaluate(() => document.querySelector("#page").hidden);
         if (sizes.length !== 1 || parseFloat(sizes[0]) < (L.ui === "en" ? 10.5 : 12.5)) bad.push("book names are not all one readable size " + sizes);
         await p.click('[data-test="ot"]');
         await look("books-ot");
+        await p.click('[data-test="theme"]');
+        await p.waitForSelector('[data-theme="t:easter"]');
+        await look("themes");
+        await p.click('[data-theme="t:funeral"]');
+        await p.waitForSelector(".th-v");
+        await look("theme");
+        await p.click("#page-back");
+        await p.click('[data-test="ot"]');
         await p.click('.pk-books [data-b="18"]');
         await look("chapters");
         await p.click('.pk-nums [data-c="119"]');

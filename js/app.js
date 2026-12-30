@@ -1678,14 +1678,15 @@ function openBooks({ newTab = pendingNewTab } = {}) {
       <div class="testament-tabs">
         <button data-test="ot" class="${booksTestament === "ot" ? "on" : ""}">${t("nav.ot")}</button>
         <button data-test="nt" class="${booksTestament === "nt" ? "on" : ""}">${t("nav.nt")}</button>
+        <button data-test="theme" class="${booksTestament === "theme" ? "on" : ""}">${t("theme.tab")}</button>
       </div>
-      <div class="pk-books${en ? " en" : ""}">${groups.map(([, a, z], g) => BOOKS.slice(a, z).map((bk) =>
+      ${booksTestament === "theme" ? `<div id="pk-themes"></div>` : `<div class="pk-books${en ? " en" : ""}">${groups.map(([, a, z], g) => BOOKS.slice(a, z).map((bk) =>
         `<button class="g${g}${bk.i === pick.b ? " cur" : ""}" data-b="${bk.i}">${tileName(bk.i, en)}</button>`).join("")).join("")}</div>
       <div class="pk-legend">${groups.map(([name], g) => `<span><i class="g${g}"></i>${t("group." + name)}</span>`).join("")}</div>
       ${recent.length ? `<div class="nav-section section-row"><span>${t("nav.recent")}</span><button class="link-btn" data-clear-recent>${t("nav.clearRecent")}</button></div>
-        <div class="recent">${recent.map((h) => `<button data-recent="${vkey(h.b, h.c, h.v)}">${esc(refText(h.b, h.c, h.v > 1 ? h.v : null))}</button>`).join("")}</div>` : ""}
+        <div class="recent">${recent.map((h) => `<button data-recent="${vkey(h.b, h.c, h.v)}">${esc(refText(h.b, h.c, h.v > 1 ? h.v : null))}</button>`).join("")}</div>` : ""}`}
       ${pickNewTab()}`;
-    fitBooks();
+    booksTestament === "theme" ? drawThemes($("#pk-themes", main)) : fitBooks();
   };
 
   /** The matching verses: a book filter row, then the verses with the words marked. */
@@ -1811,13 +1812,108 @@ function openBooks({ newTab = pendingNewTab } = {}) {
       booksTestament = el.dataset.test;
       return draw();
     }
+    if (el.dataset.theme) return openTheme(el.dataset.theme);
+    if (el.dataset.newTheme !== undefined) {
+      $("#pk-theme-new", main).innerHTML = folderForm();
+      return $("#pk-theme-new input", main).focus();
+    }
     if (el.dataset.b) {
       const b = Number(el.dataset.b);
       BOOKS[b].chapters === 1 ? openVerses(b, 1) : openChapters(b);
     }
   };
+  main.onsubmit = (e) => { // ＋ 新主题: a new folder, opened to add passages to
+    e.preventDefault();
+    const name = $("#pk-theme-new input", main)?.value.trim();
+    if (!name) return;
+    const f = { id: newFolderId(), name, items: [] };
+    state.folders.push(f);
+    saveFolders();
+    openFolder(f.id, "themes");
+  };
   draw();
   if (search.q) runSearch();
+}
+
+/* 主题: passages kept ready for everyday occasions. 我的主题 are the folders of 收藏; 常用主题 come with the app. */
+let topicsMod = null;
+const loadTopics = () => (topicsMod ||= import("./topics.js").then((m) => m.TOPICS));
+const themesPage = () => { booksTestament = "theme"; openBooks(); };
+
+async function drawThemes(box) {
+  const mine = state.folders.filter((f) => f.id !== "inbox" || f.items.length);
+  const tile = (key, name, n, cls) => `<button class="${cls}" data-theme="${key}"><b>${esc(name)}</b><small>${t("theme.count", { n })}</small></button>`;
+  const head = `<div class="nav-section">${t("theme.mine")}</div>
+    <div class="pk-themes">${mine.map((f) => tile("f:" + f.id, folderName(f), f.items.length, "mine")).join("")}<button class="new" data-new-theme>${ICON.plus}<span>${t("theme.new")}</span></button></div>
+    <div id="pk-theme-new"></div>
+    <div class="nav-section">${t("theme.common")}</div>`;
+  box.innerHTML = head;
+  const topics = await loadTopics().catch(() => null);
+  if (!box.isConnected) return;
+  box.innerHTML = head + (topics
+    ? `<div class="pk-themes">${topics.map((x) => tile("t:" + x.id, t("theme." + x.id), x.refs.length, "g" + (x.g + 2))).join("")}</div>`
+    : `<p class="hint">${t("loadError")}</p>`);
+}
+
+/** One theme: its passages written out, to read at once, open, copy or share. */
+async function openTheme(key) {
+  const mineId = key.startsWith("f:") ? key.slice(2) : null;
+  const folder = mineId && folderById(mineId);
+  const topic = mineId ? null : (await loadTopics().catch(() => []))?.find((x) => x.id === key.slice(2));
+  if (!folder && !topic) return themesPage();
+  const name = folder ? folderName(folder) : t("theme." + topic.id);
+  const refs = folder ? folder.items : topic.refs;
+  const keep = pendingNewTab;
+  const body = openPage("books", name, `<div class="th-bar">
+      <button data-th="copy"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg><span>${t("theme.copyAll")}</span></button>
+      <button data-th="share">${SHARE_ICON}<span>${t("theme.share")}</span></button>
+      ${folder ? `<button data-th="manage">${ICON.folder}<span>${t("theme.manage")}</span></button>` : `<button data-th="save">${ICON.plus}<span>${t("theme.save")}</span></button>`}
+    </div>
+    <div id="th-list">${refs.length ? refs.map((k) => `<button class="th-v" data-k="${k}"><b>${esc(itemRef(k))}</b><span class="th-t"></span></button>`).join("") : emptyState(t("theme.empty"))}</div>`,
+    { back: { label: t("theme.tab"), onClick: themesPage } });
+  pendingNewTab = keep;
+  window.scrollTo(0, 0);
+  const mode = state.settings.textMode;
+  const texts = new Map();
+  const gen = pageGen;
+  const words = (k) => { const x = texts.get(k) || {}; return [mode !== "en" && x.zh, mode !== "zh" && x.en].filter(Boolean); };
+  const whole = () => [name, ...refs.map((k) => [...words(k), "— " + itemRef(k)].join("\n"))].join("\n\n");
+  body.onclick = async (e) => {
+    const v = e.target.closest("[data-k]");
+    if (v) {
+      const r = parseItem(v.dataset.k);
+      return goFromPage(r.b, r.c, r.v);
+    }
+    switch (e.target.closest("[data-th]")?.dataset.th) {
+      case "manage": return openFolder(folder.id, "themes");
+      case "save": {
+        let f = state.folders.find((x) => x.id !== "inbox" && x.name === name);
+        if (!f) state.folders.push((f = { id: newFolderId(), name, items: [] }));
+        const add = refs.filter((k) => !f.items.includes(k));
+        f.items.push(...add);
+        saveFolders();
+        return toast(t("theme.saved", { name }));
+      }
+      case "share":
+        if (navigator.share) {
+          try { return void (await navigator.share({ text: whole() })); } catch (err) { if (err.name === "AbortError") return; }
+        }
+      // (no share sheet here: copy instead)
+      case "copy":
+        try {
+          await navigator.clipboard.writeText(whole());
+          toast(t("toast.copied"));
+        } catch { toast(t("testi.shareFail")); }
+    }
+  };
+  await Promise.all(refs.map(async (k) => {
+    const r = parseItem(k);
+    const tx = await shareTexts(r.b, r.c, [[r.v, r.to]]).catch(() => null);
+    if (!tx || gen !== pageGen) return;
+    texts.set(k, tx);
+    const el = $(`[data-k="${k}"] .th-t`, body);
+    if (el) el.innerHTML = words(k).map((w, i) => `<span class="${i || mode === "en" ? "en" : "zh"}">${esc(w)}</span>`).join("") || esc(t("loadError"));
+  }));
 }
 
 let chaptersBook = 0;
@@ -2158,7 +2254,7 @@ function reopen(at) {
   const topic = typeof id === "string" && prayTopic(id);
   if (name === "pray") openPrayPage();
   else if (name === "me") openMePage();
-  else if (name === "folder" && typeof id === "string" && folderById(id)) openFolder(id);
+  else if (name === "folder" && typeof id === "string" && folderById(id)) openFolder(id, "me");
   else if (name === "testi" && state.testi[id]) openTesti(id, { edit: k === "edit", from: at[3] });
   else if (name === "settings") openSettings();
   else if (name === "topic" && topic) openPrayTopic(id);
@@ -2970,7 +3066,7 @@ async function drawFound(list, q) {
   list.innerHTML = html || emptyState(t("me.none", { q: esc(q) }));
   list.onclick = (e) => {
     const fo = e.target.closest("[data-folder]");
-    if (fo) return openFolder(fo.dataset.folder);
+    if (fo) return openFolder(fo.dataset.folder, "me");
     const te = e.target.closest("[data-testi]");
     if (te) openTesti(te.dataset.testi);
   };
@@ -3284,7 +3380,7 @@ function drawFolders(list) {
     const ed = e.target.closest("[data-fedit]");
     if (ed) return openFolderEdit(folderById(ed.dataset.fedit), () => drawFolders(list));
     const fo = e.target.closest("[data-folder]");
-    if (fo) return openFolder(fo.dataset.folder);
+    if (fo) return openFolder(fo.dataset.folder, "me");
     if (e.target.closest("[data-new]")) {
       $("#fav-new", list).innerHTML = folderForm();
       $("#fav-new input", list).focus();
@@ -3302,7 +3398,9 @@ function drawFolders(list) {
 
 /** One folder: its passages in the user's order, to open, reorder, remove or add to;
  *  in 选择 mode several at once can be moved, copied, merged into one passage or deleted. */
-function openFolder(id) {
+let folderFrom = "me"; // where a folder's page goes back to: 我的, or 选经文 → 主题
+function openFolder(id, from = folderFrom) {
+  folderFrom = from;
   const f = folderById(id);
   if (!f) return openMePage();
   const body = openPage("me", folderName(f), `<div id="fav-top"></div>
@@ -3313,7 +3411,7 @@ function openFolder(id) {
       <button data-sel-act="merge"><svg viewBox="0 0 24 24"><path d="M12 3v6m-3-3 3 3 3-3M12 21v-6m-3 3 3-3 3 3M4 12h16"/></svg><span>${t("fav.merge")}</span></button>
       <button data-sel-act="delete" class="danger">${ICON.trash}<span>${t("delete")}</span></button>
     </div>`,
-    { back: { label: t("tab.me"), onClick: openMePage }, actions: `<button class="page-text" id="fav-sel"></button>${f.id === "inbox" ? "" : `<button class="page-more" id="fav-more" aria-label="${t("fav.edit")}">${ICON.more}</button>`}` });
+    { back: from === "themes" ? { label: t("theme.tab"), onClick: themesPage } : { label: t("tab.me"), onClick: openMePage }, actions: `<button class="page-text" id="fav-sel"></button>${f.id === "inbox" ? "" : `<button class="page-more" id="fav-more" aria-label="${t("fav.edit")}">${ICON.more}</button>`}` });
   here = ["folder", id];
   $("#fav-more")?.addEventListener("click", () => openFolderEdit(f, (what) => (what === "deleted" ? openMePage() : openFolder(id))));
   const ul = $("#fav-items", body);
