@@ -210,6 +210,8 @@ const reading = (p) => p.evaluate(() => document.querySelector("#page").hidden);
         await look("reader");
         await p.click("#btn-ref");
         await look("books-nt");
+        const sizes = await p.$$eval(".pk-books button", (x) => [...new Set(x.map((e) => getComputedStyle(e).fontSize))]);
+        if (sizes.length !== 1 || parseFloat(sizes[0]) < (L.ui === "en" ? 10.5 : 12.5)) bad.push("book names are not all one readable size " + sizes);
         await p.click('[data-test="ot"]');
         await look("books-ot");
         await p.click('.pk-books [data-b="18"]');
