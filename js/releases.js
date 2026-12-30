@@ -3,6 +3,14 @@
 // once, and Settings → "What's new" lists them all (whatsnew.js).
 export const RELEASES = [
   {
+    v: "1.22.0", date: "2026-12-30",
+    notes: {
+      zh: ["新功能「主题」：选经文页的「旧约 / 新约」旁边多了「主题」，平常会用到的经文一组一组放好，要用时马上找到", "常用主题有 15 个：平安、安慰、惧怕忧虑、感恩、盼望、信心、生病医治、饶恕、引导、婚礼、安息礼拜、生日祝福、新年、圣诞、复活节", "点一个主题，经文直接写出来；点一段就跳去读，也可以全部复制或分享", "「我的主题」就是你在「收藏」里的文件夹；常用主题也可以一键加到自己的"],
+      zht: ["新功能「主題」：選經文頁的「舊約 / 新約」旁邊多了「主題」，平常會用到的經文一組一組放好，要用時馬上找到", "常用主題有 15 個：平安、安慰、懼怕憂慮、感恩、盼望、信心、生病醫治、饒恕、引導、婚禮、安息禮拜、生日祝福、新年、聖誕、復活節", "點一個主題，經文直接寫出來；點一段就跳去讀，也可以全部複製或分享", "「我的主題」就是你在「收藏」裡的資料夾；常用主題也可以一鍵加到自己的"],
+      en: ["New: Themes. Next to Old / New Testament there is now Themes: passages for everyday occasions kept in groups, ready when you need them", "15 common themes: Peace, Comfort, Fear & worry, Gratitude, Hope, Faith, Sickness & healing, Forgiveness, Guidance, Wedding, Funeral, Birthday, New Year, Christmas, Easter", "Tap a theme and its passages are written out; tap one to read it there, or copy or share them all", "“My themes” are your saved folders; a common theme can be added to yours with one tap"],
+    },
+  },
+  {
     v: "1.21.2", date: "2026-12-30",
     notes: {
       zh: ["选书卷时，所有书名的字一样大（之前长的书名字比较小）"],

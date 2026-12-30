@@ -6,7 +6,7 @@
 const PREFIX = "bible-";
 // Must be "v" + the app version at the top of js/releases.js: the open app compares
 // the two to tell whether a newly installed worker is a newer version than itself.
-const VERSION = "v1.21.2";
+const VERSION = "v1.22.0";
 const SHELL = `${PREFIX}shell-${VERSION}`;
 const DATA = `${PREFIX}data-v1`; // bump only when the text files change
 // Firebase (only loaded for people who sign in) is kept across app updates instead of
@@ -21,23 +21,24 @@ const LEGACY_DATA = "data-v1";
 const SHELL_FILES = {
   "./": "c2ae07cf70159fd9",
   "index.html": "c2ae07cf70159fd9",
-  "css/app.css": "86000b03a7626528",
-  "js/app.js": "ffcd6feae987e064",
+  "css/app.css": "cfe82e838527a68f",
+  "js/app.js": "ae04c52a32e6c984",
   "js/books.js": "f58e46021aa857ee",
   "js/intro.js": "8ef2f2d14f5fc6bc",
   "js/intro-zht.js": "fdf3c487597ede05",
   "js/i18n.js": "6ef88c9b039fd9b3",
-  "js/strings/zhs.js": "a992dd870a31da3f",
-  "js/strings/zht.js": "e522231c268f2434",
-  "js/strings/en.js": "430203bd6d28e588",
+  "js/strings/zhs.js": "292607e38b90e942",
+  "js/strings/zht.js": "8dcfe5f47b87014e",
+  "js/strings/en.js": "138ca496e5b6302b",
   "js/store.js": "06f37e1a19d3e33b",
   "js/sync.js": "5b2eb5443222be88",
+  "js/topics.js": "495aa0bf9b9a9a97",
   "js/share.js": "624a7bd45cd755e4",
   "js/rich.js": "2ab4db61ed718329",
   "js/versions.js": "38918a3d0e8f3a03",
   "js/search.js": "10b4210ab6091e41",
   "js/prayers.js": "da7e48d753948d27",
-  "js/releases.js": "b84a56c13bf6738c",
+  "js/releases.js": "f995cd99c0e0ee2e",
   "whatsnew.js": "82d79f8537433465",
   "qr.svg": "0a3548684dcba013",
   "manifest.webmanifest": "24481e0406f66a23",
