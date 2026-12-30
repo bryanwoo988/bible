@@ -1609,6 +1609,28 @@ const pickBack = (b) => !pickStart
   ? { label: t(pendingNewTab ? "cancel" : "pick.back"), onClick: () => showReader() }
   : b === undefined ? null : { label: t("books.back"), onClick: () => booksFrom(b) };
 
+/** A book's name on its tile. The two longest Chinese names take two lines (帖撒罗尼迦 / 前书) rather than smaller letters. */
+const tileName = (b, en) => {
+  const name = bookName(b);
+  return !en && name.length > 6 ? `${esc(name.slice(0, -2))}<br>${esc(name.slice(-2))}` : esc(name);
+};
+
+/** One size of letters for every book tile: the largest at which the longest name still fits. */
+function fitBooks() {
+  const grid = $(".pk-books");
+  if (!grid) return;
+  grid.style.fontSize = "";
+  const range = document.createRange();
+  let widest = 0;
+  for (const el of grid.children) {
+    range.selectNodeContents(el);
+    widest = Math.max(widest, range.getBoundingClientRect().width);
+  }
+  const room = grid.firstElementChild.clientWidth - 5;
+  if (widest > room) grid.style.fontSize = Math.floor(parseFloat(getComputedStyle(grid).fontSize) * room / widest * 10) / 10 + "px";
+}
+addEventListener("resize", () => view === "books" && fitBooks());
+
 const versionPill = () =>
   `<button class="ver-pill" data-version><svg viewBox="0 0 24 24"><path d="M3 5h8M7 3v2M5 5c0 4 3 7 6 8M9 5c0 3-2 7-6 9"/><path d="M13 21l4-10 4 10M14.5 17.5h5"/></svg><span>${esc(versionLabel())}</span></button>`;
 
@@ -1658,11 +1680,12 @@ function openBooks({ newTab = pendingNewTab } = {}) {
         <button data-test="nt" class="${booksTestament === "nt" ? "on" : ""}">${t("nav.nt")}</button>
       </div>
       <div class="pk-books${en ? " en" : ""}">${groups.map(([, a, z], g) => BOOKS.slice(a, z).map((bk) =>
-        `<button class="g${g}${bk.i === pick.b ? " cur" : ""}${bookName(bk.i).length > (en ? 11 : 5) ? " long" : ""}" data-b="${bk.i}">${esc(bookName(bk.i))}</button>`).join("")).join("")}</div>
+        `<button class="g${g}${bk.i === pick.b ? " cur" : ""}" data-b="${bk.i}">${tileName(bk.i, en)}</button>`).join("")).join("")}</div>
       <div class="pk-legend">${groups.map(([name], g) => `<span><i class="g${g}"></i>${t("group." + name)}</span>`).join("")}</div>
       ${recent.length ? `<div class="nav-section section-row"><span>${t("nav.recent")}</span><button class="link-btn" data-clear-recent>${t("nav.clearRecent")}</button></div>
         <div class="recent">${recent.map((h) => `<button data-recent="${vkey(h.b, h.c, h.v)}">${esc(refText(h.b, h.c, h.v > 1 ? h.v : null))}</button>`).join("")}</div>` : ""}
       ${pickNewTab()}`;
+    fitBooks();
   };
 
   /** The matching verses: a book filter row, then the verses with the words marked. */

@@ -1323,9 +1323,9 @@ body.writing .tt-bar .tt-foot, body.writing .bottomnav { display: none; }
 .pk-steps button:disabled b { color: var(--muted); }
 #books-main .testament-tabs { margin: 0 0 10px; }
 #books-main .testament-tabs button { padding: 8px 4px 7px; font-size: 16px; }
-.pk-books { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.pk-books button { height: 38px; min-width: 0; padding: 0 2px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); font-size: 13.5px; font-weight: 500; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; }
-.pk-books.en button { font-size: 14px; letter-spacing: -0.01em; }
+.pk-books { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 5px; font-size: 13.5px; letter-spacing: -0.03em; }
+.pk-books button { height: 38px; min-width: 0; padding: 0 2px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); font-size: inherit; font-weight: 500; letter-spacing: inherit; white-space: nowrap; overflow: hidden; padding: 0; line-height: 1.15; }
+.pk-books.en { font-size: 14px; letter-spacing: -0.01em; }
 .pk-books button:active { transform: scale(0.96); }
 .pk-books .cur { background: var(--accent) !important; border-color: var(--accent); color: var(--bg); font-weight: 700; }
 /* Each kind of book has its own faint colour */
@@ -1349,14 +1349,10 @@ body.writing .tt-bar .tt-foot, body.writing .bottomnav { display: none; }
 .pk-new b::after { content: ""; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); transition: transform .2s; }
 .pk-new[aria-checked="true"] b { background: var(--accent); }
 .pk-new[aria-checked="true"] b::after { transform: translateX(18px); }
-.pk-books .long { font-size: 11px; letter-spacing: -0.05em; padding: 0; }
-@media (min-width: 400px) { .pk-books .long { font-size: 12px; } }
-@media (max-width: 350px) { .pk-books { grid-template-columns: repeat(3, 1fr); } .pk-books .long { font-size: 12.5px; } .chapter-grid.pk-nums button { height: 44px; font-size: 17px; } }
+@media (max-width: 350px) { .pk-books { grid-template-columns: repeat(3, 1fr); } .chapter-grid.pk-nums button { height: 44px; font-size: 17px; } }
 .topbar .ver-pill { flex: 0 1000 auto; min-width: 46px; }
 @media (max-width: 350px) { .topbar .ref-btn .chev { display: none; } .topbar .ref-btn { padding: 0 8px; font-size: 16px; } .topbar .icon-btn.labeled { width: 38px; } }
 /* English names are written in full, so they get wider tiles */
 .pk-books.en { grid-template-columns: repeat(3, 1fr); }
-.pk-books.en .long { font-size: 12.5px; letter-spacing: -0.03em; }
-@media (max-width: 350px) { .pk-books.en button { font-size: 13px; } .pk-books.en .long { font-size: 11px; letter-spacing: -0.04em; } }
 @media (min-width: 560px) { .pk-books.en { grid-template-columns: repeat(4, 1fr); } }
 @media (min-width: 800px) { .pk-books.en { grid-template-columns: repeat(6, 1fr); } }

@@ -3,6 +3,14 @@
 // once, and Settings → "What's new" lists them all (whatsnew.js).
 export const RELEASES = [
   {
+    v: "1.21.2", date: "2026-12-30",
+    notes: {
+      zh: ["选书卷时，所有书名的字一样大（之前长的书名字比较小）"],
+      zht: ["選書卷時，所有書名的字一樣大（之前長的書名字比較小）"],
+      en: ["Choosing a book: every name is now the same size (long names used to be smaller)"],
+    },
+  },
+  {
     v: "1.21.1", date: "2026-12-30",
     notes: {
       zh: ["英文界面选书卷时，书名写全名（如 1 Corinthians），不再用缩写"],
