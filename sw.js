@@ -6,7 +6,7 @@
 const PREFIX = "bible-";
 // Must be "v" + the app version at the top of js/releases.js: the open app compares
 // the two to tell whether a newly installed worker is a newer version than itself.
-const VERSION = "v1.21.0";
+const VERSION = "v1.21.1";
 const SHELL = `${PREFIX}shell-${VERSION}`;
 const DATA = `${PREFIX}data-v1`; // bump only when the text files change
 // Firebase (only loaded for people who sign in) is kept across app updates instead of
@@ -21,8 +21,8 @@ const LEGACY_DATA = "data-v1";
 const SHELL_FILES = {
   "./": "c2ae07cf70159fd9",
   "index.html": "c2ae07cf70159fd9",
-  "css/app.css": "cab80490b7e7673d",
-  "js/app.js": "cf3898925bcfb64f",
+  "css/app.css": "9f93379e43b2c39e",
+  "js/app.js": "64b4412d59bce8c0",
   "js/books.js": "f58e46021aa857ee",
   "js/intro.js": "8ef2f2d14f5fc6bc",
   "js/intro-zht.js": "fdf3c487597ede05",
@@ -37,7 +37,7 @@ const SHELL_FILES = {
   "js/versions.js": "38918a3d0e8f3a03",
   "js/search.js": "10b4210ab6091e41",
   "js/prayers.js": "da7e48d753948d27",
-  "js/releases.js": "99336c0477592d7c",
+  "js/releases.js": "c89e5113cbec3d20",
   "whatsnew.js": "82d79f8537433465",
   "qr.svg": "0a3548684dcba013",
   "manifest.webmanifest": "24481e0406f66a23",

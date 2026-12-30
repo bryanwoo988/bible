@@ -3,6 +3,14 @@
 // once, and Settings → "What's new" lists them all (whatsnew.js).
 export const RELEASES = [
   {
+    v: "1.21.1", date: "2026-12-30",
+    notes: {
+      zh: ["英文界面选书卷时，书名写全名（如 1 Corinthians），不再用缩写"],
+      zht: ["英文介面選書卷時，書名寫全名（如 1 Corinthians），不再用縮寫"],
+      en: ["Choosing a book now shows full names (e.g. 1 Corinthians) instead of short forms"],
+    },
+  },
+  {
     v: "1.21.0", date: "2026-12-30",
     notes: {
       zh: ["选经文更快：书卷、章、节都是一格一格的，点三下就到。全部书卷在一页，按一下就跳到章，再按一下跳到节", "上面的书名和章数分成两个按钮：点书名换书卷，点数字换章", "分页都留着：选经文时可以打开「开在新分页」，原来读的那章留着不动", "搜索（如 约 3 16）和最近查阅照旧"],
