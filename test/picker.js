@@ -168,6 +168,15 @@ const reading = (p) => p.evaluate(() => document.querySelector("#page").hidden);
     check(!p.errors.length, "no JS errors on the first run", p.errors);
     await p.context().close();
 
+    // ---- English: names in full, not short forms ----
+    p = await open(b, { ui: "en", tabs: [{ b: 45, c: 1, v: 1 }] });
+    await p.click("#btn-ref");
+    const names = await p.$$eval(".pk-books button", (x) => x.map((e) => e.textContent));
+    check(names.includes("1 Corinthians") && names.includes("1 Thessalonians") && names.includes("Philemon") && !names.includes("1 Cor"), "English: every book's name is written in full", names.slice(0, 8));
+    await p.click('[data-test="ot"]');
+    check((await p.$$eval(".pk-books button", (x) => x.map((e) => e.textContent))).includes("Song of Songs"), "… in the Old Testament too");
+    await p.context().close();
+
     // ================= Every kind of screen =================
     const SCREENS = [["small phone", 320, 568], ["Android phone", 360, 740], ["iPhone", 390, 760], ["large phone", 430, 860], ["phone on its side", 740, 360], ["iPad", 768, 1024], ["iPad on its side", 1024, 768], ["computer", 1440, 900]];
     const looks = SCREENS.flatMap(([name, w, h], i) => [["zhs", "en", "zht"][i % 3], ...(w <= 390 ? ["en", "zht", "zhs"].filter((u) => u !== ["zhs", "en", "zht"][i % 3]) : [])].map((ui) => ({ name, w, h, ui, dark: i % 2 === 1 })));

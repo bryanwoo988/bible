@@ -1650,7 +1650,7 @@ function openBooks({ newTab = pendingNewTab } = {}) {
   const draw = () => {
     const recent = recentPassages(6);
     const books = booksTestament === "ot" ? BOOKS.slice(0, 39) : BOOKS.slice(39);
-    const en = isEn(); // English names are long: the usual short forms, so a testament still fits one screen
+    const en = isEn(); // English names are long: three columns, so each is written in full
     const groups = BOOK_GROUPS.filter(([, a]) => (a >= 39) === (booksTestament === "nt"));
     main.innerHTML = `${pickSteps("b")}
       <div class="testament-tabs">
@@ -1658,7 +1658,7 @@ function openBooks({ newTab = pendingNewTab } = {}) {
         <button data-test="nt" class="${booksTestament === "nt" ? "on" : ""}">${t("nav.nt")}</button>
       </div>
       <div class="pk-books${en ? " en" : ""}">${groups.map(([, a, z], g) => BOOKS.slice(a, z).map((bk) =>
-        `<button class="g${g}${bk.i === pick.b ? " cur" : ""}${!en && bookName(bk.i).length > 5 ? " long" : ""}" data-b="${bk.i}"${en ? ` aria-label="${esc(bk.en)}"` : ""}>${esc(en ? bk.enAbbr : bookName(bk.i))}</button>`).join("")).join("")}</div>
+        `<button class="g${g}${bk.i === pick.b ? " cur" : ""}${bookName(bk.i).length > (en ? 11 : 5) ? " long" : ""}" data-b="${bk.i}">${esc(bookName(bk.i))}</button>`).join("")).join("")}</div>
       <div class="pk-legend">${groups.map(([name], g) => `<span><i class="g${g}"></i>${t("group." + name)}</span>`).join("")}</div>
       ${recent.length ? `<div class="nav-section section-row"><span>${t("nav.recent")}</span><button class="link-btn" data-clear-recent>${t("nav.clearRecent")}</button></div>
         <div class="recent">${recent.map((h) => `<button data-recent="${vkey(h.b, h.c, h.v)}">${esc(refText(h.b, h.c, h.v > 1 ? h.v : null))}</button>`).join("")}</div>` : ""}
