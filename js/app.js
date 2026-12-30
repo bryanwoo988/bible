@@ -2,7 +2,7 @@ import { BOOKS, parseRef, toTrad } from "./books.js";
 import { t, applyI18n, setUiLang, uiLang, isEn, intros, UI_LANGS, LOCALE } from "./i18n.js";
 import { state, persist, vkey, parseKey, recordHistory, recordPrayer, exportBackup, importBackup, COLORS, itemKey, parseItem, isSaved, newFolderId, newTopicId } from "./store.js";
 import {
-  BUILTIN, allVersions, hasVersion, versionMeta, getChapter, loadImported,
+  BUILTIN, allVersions, hasVersion, versionMeta, getChapter, getBook, loadImported,
   prefetchVersion, importVersion, removeVersion, guessMeta,
 } from "./versions.js";
 import { RELEASES, APP_VERSION } from "./releases.js";
@@ -72,13 +72,25 @@ function englishVersion() {
   return first ? first.id : null;
 }
 
+/** The book's name in the reader's title; on a narrow phone a long one is shortened rather than cut. */
+function fitRef() {
+  const el = $("#ref-label"), { b } = activeTab();
+  el.style.fontSize = "";
+  el.textContent = bookName(b);
+  if (el.scrollWidth <= el.clientWidth) return;
+  if (isEn()) el.textContent = BOOKS[b].enAbbr;
+  else el.style.fontSize = "14px";
+}
+addEventListener("resize", () => view === "reader" && fitRef());
+
 let renderGen = 0; // bumped on every chapter render and deliberate scroll
 async function render({ scrollTo, flash } = {}) {
   renderGen++;
   const tab = activeTab();
   const { b, c } = tab;
   const book = BOOKS[b];
-  $("#ref-label").textContent = refText(b, c);
+  fitRef();
+  $("#chap-label").textContent = c;
   updateVersionLabels();
   document.title = `${bookName(b)} ${c} · ${t("app.title")}`;
   $("#btn-prev").disabled = b === 0 && c === 1;
@@ -602,7 +614,10 @@ $("#tabstrip").addEventListener("click", (e) => {
     persist("tabs", "activeTab");
     return render();
   }
-  if (e.target.closest("#tab-add")) return openBooks({ newTab: true });
+  if (e.target.closest("#tab-add")) {
+    pick = null;
+    return openBooks({ newTab: true });
+  }
   const tab = e.target.closest("[data-tab]");
   if (!tab) return;
   const i = Number(tab.dataset.tab);
@@ -1460,7 +1475,7 @@ function openPage(name, title, html, { back = null, actions = "" } = {}) {
   pageGen++;
   view = name;
   if (NAV_OF[name] === "bible") bibleView = name;
-  else pendingNewTab = false;
+  else pendingNewTab = false, (pick = null);
   if (!sheet.hidden) closeSheet();
   clearSelection();
   hideQuick();
@@ -1501,6 +1516,8 @@ function showReader() {
   pageGen++;
   view = bibleView = "reader";
   pendingNewTab = false;
+  pick = null;
+  pickStart = false;
   if (!page.hidden) {
     page.hidden = true;
     document.body.classList.remove("page-open");
@@ -1549,6 +1566,49 @@ $("#page-actions").addEventListener("click", (e) => {
 let booksTestament = null;
 let pendingNewTab = false;
 
+/* 选经文: book, chapter and verse, each a tap on a tile. The three boxes on top show what is
+   chosen so far and lead back to any step. */
+const BOOK_GROUPS = [["law", 0, 5], ["history", 5, 17], ["wisdom", 17, 22], ["major", 22, 27], ["minor", 27, 39],
+  ["gospels", 39, 43], ["acts", 43, 44], ["paul", 44, 57], ["letters", 57, 65], ["prophecy", 65, 66]];
+let pick = null; // { b, c } chosen so far (c is null until a chapter is)
+let pickStart = false; // the very first choice: there is no reading yet to go back to or to keep
+
+function pickSteps(on) {
+  const tab = activeTab();
+  pick ||= { b: tab.b, c: tab.c };
+  const here = pick.b === tab.b && pick.c === tab.c;
+  const box = (step, label, value, off = false) => `<button data-step="${step}" class="${on === step ? "on" : ""}"${off ? " disabled" : ""}><small>${t(label)}</small><b>${value ?? "–"}</b></button>`;
+  return `<div class="pk-steps">${box("b", "pick.book", esc(bookName(pick.b)))}${box("c", "pick.chapter", pick.c)}${box("v", "pick.verse", here && on !== "v" ? tab.v : null, !pick.c)}</div>`;
+}
+/** A tap on one of the three boxes. */
+function pickStepTap(e) {
+  const step = e.target.closest("[data-step]")?.dataset.step;
+  if (!step) return false;
+  if (step === "b") booksFrom(pick.b);
+  else if (step === "v" ? pick.c : BOOKS[pick.b].chapters === 1) openVerses(pick.b, pick.c || 1);
+  else openChapters(pick.b);
+  return true;
+}
+/** The switch at the foot of each step: open what is chosen in a new tab, and keep this one. */
+function pickNewTab() {
+  if (pickStart) return "";
+  const tab = activeTab();
+  return `<button class="pk-new" role="switch" data-newtab aria-checked="${pendingNewTab}"><span><span>${t("pick.newTab")}</span><small>${t("pick.keep", { ref: esc(refText(tab.b, tab.c)) })}</small></span><b></b></button>`;
+}
+function pickNewTabTap(e) {
+  const el = e.target.closest("[data-newtab]");
+  if (!el) return false;
+  pendingNewTab = !pendingNewTab;
+  el.setAttribute("aria-checked", pendingNewTab);
+  if (!$("#page-back").hidden) $("#page-back-label").textContent = t(pendingNewTab ? "cancel" : "pick.back");
+  if (view === "books") $("#page-title").textContent = t(pendingNewTab ? "nav.titleNewTab" : "books.title");
+  return true;
+}
+/** Back from any step: to the reading, nothing changed. (On the very first run there is no reading yet.) */
+const pickBack = (b) => !pickStart
+  ? { label: t(pendingNewTab ? "cancel" : "pick.back"), onClick: () => showReader() }
+  : b === undefined ? null : { label: t("books.back"), onClick: () => booksFrom(b) };
+
 const versionPill = () =>
   `<button class="ver-pill" data-version><svg viewBox="0 0 24 24"><path d="M3 5h8M7 3v2M5 5c0 4 3 7 6 8M9 5c0 3-2 7-6 9"/><path d="M13 21l4-10 4 10M14.5 17.5h5"/></svg><span>${esc(versionLabel())}</span></button>`;
 
@@ -1564,7 +1624,8 @@ let search = { q: "", book: null, shown: 0 }; // kept while moving between the b
 let searchRun = 0;
 const SEARCH_PAGE = 100;
 
-function openBooks({ newTab = pendingNewTab, title = null } = {}) {
+function openBooks({ newTab = pendingNewTab } = {}) {
+  const title = pickStart ? t("nav.start") : null;
   pendingNewTab = newTab;
   const tab = activeTab();
   booksTestament ||= BOOKS[tab.b].nt ? "nt" : "ot";
@@ -1578,7 +1639,7 @@ function openBooks({ newTab = pendingNewTab, title = null } = {}) {
     <div id="search-results"></div>
     <div id="books-main"></div>`, {
     actions: versionPill(),
-    back: newTab ? { label: t("cancel"), onClick: () => { pendingNewTab = false; showReader(); } } : null,
+    back: title ? null : pickBack(),
   });
   const main = $("#books-main", body);
   const results = $("#search-results", body);
@@ -1589,21 +1650,19 @@ function openBooks({ newTab = pendingNewTab, title = null } = {}) {
   const draw = () => {
     const recent = recentPassages(6);
     const books = booksTestament === "ot" ? BOOKS.slice(0, 39) : BOOKS.slice(39);
-    main.innerHTML = `
-      ${!newTab && state.settings.onboarded && state.history.length ? `<button class="continue-card" data-continue>
-          <span><span class="k">${t("books.continue")}</span><span class="r" style="display:block">${esc(refText(tab.b, tab.c, tab.v > 1 ? tab.v : null))}</span></span>
-          <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>` : ""}
-      ${recent.length ? `<div class="nav-section section-row"><span>${t("nav.recent")}</span><button class="link-btn" data-clear-recent>${t("nav.clearRecent")}</button></div>
-        <div class="recent">${recent.map((h) => `<button data-recent="${vkey(h.b, h.c, h.v)}">${esc(refText(h.b, h.c, h.v > 1 ? h.v : null))}</button>`).join("")}</div>` : ""}
+    const en = isEn(); // English names are long: the usual short forms, so a testament still fits one screen
+    const groups = BOOK_GROUPS.filter(([, a]) => (a >= 39) === (booksTestament === "nt"));
+    main.innerHTML = `${pickSteps("b")}
       <div class="testament-tabs">
         <button data-test="ot" class="${booksTestament === "ot" ? "on" : ""}">${t("nav.ot")}</button>
         <button data-test="nt" class="${booksTestament === "nt" ? "on" : ""}">${t("nav.nt")}</button>
       </div>
-      <div class="book-list">${books.map((bk, i) => `<button class="book-row${bk.i === tab.b ? " cur" : ""}" data-b="${bk.i}">
-          <span class="num">${i + 1}</span>
-          <span class="info"><span class="name">${esc(bookName(bk.i))}</span>
-            <span class="meta">${esc(otherBookName(bk.i))} · ${t(bk.i === 18 ? "intro.psalms" : "intro.chapters", { n: bk.chapters })}</span></span>
-          ${CHEVRON}</button>`).join("")}</div>`;
+      <div class="pk-books${en ? " en" : ""}">${groups.map(([, a, z], g) => BOOKS.slice(a, z).map((bk) =>
+        `<button class="g${g}${bk.i === pick.b ? " cur" : ""}${!en && bookName(bk.i).length > 5 ? " long" : ""}" data-b="${bk.i}"${en ? ` aria-label="${esc(bk.en)}"` : ""}>${esc(en ? bk.enAbbr : bookName(bk.i))}</button>`).join("")).join("")}</div>
+      <div class="pk-legend">${groups.map(([name], g) => `<span><i class="g${g}"></i>${t("group." + name)}</span>`).join("")}</div>
+      ${recent.length ? `<div class="nav-section section-row"><span>${t("nav.recent")}</span><button class="link-btn" data-clear-recent>${t("nav.clearRecent")}</button></div>
+        <div class="recent">${recent.map((h) => `<button data-recent="${vkey(h.b, h.c, h.v)}">${esc(refText(h.b, h.c, h.v > 1 ? h.v : null))}</button>`).join("")}</div>` : ""}
+      ${pickNewTab()}`;
   };
 
   /** The matching verses: a book filter row, then the verses with the words marked. */
@@ -1690,7 +1749,7 @@ function openBooks({ newTab = pendingNewTab, title = null } = {}) {
   };
   body.onclick = (e) => {
     const el = e.target.closest("button");
-    if (!el) return;
+    if (!el || pickStepTap(e) || pickNewTabTap(e)) return;
     if (el.dataset.clearSearch !== undefined) {
       input.value = "";
       runSearch();
@@ -1716,7 +1775,6 @@ function openBooks({ newTab = pendingNewTab, title = null } = {}) {
       search.shown += SEARCH_PAGE;
       return drawHits(parseRef(search.q));
     }
-    if (el.dataset.continue !== undefined) return showReader();
     if (el.dataset.clearRecent !== undefined) {
       state.settings.recentClearedAt = Date.now();
       persist("settings");
@@ -1728,17 +1786,11 @@ function openBooks({ newTab = pendingNewTab, title = null } = {}) {
     }
     if (el.dataset.test) {
       booksTestament = el.dataset.test;
-      // Keep the testament tabs in view instead of jumping to the top.
-      const headH = $(".page-head").offsetHeight;
-      const top = $(".testament-tabs", body).getBoundingClientRect().top + window.scrollY - headH - 8;
-      draw();
-      window.scrollTo(0, Math.min(window.scrollY, top));
-      return;
+      return draw();
     }
     if (el.dataset.b) {
       const b = Number(el.dataset.b);
-      if (BOOKS[b].chapters === 1) return goFromPage(b, 1);
-      openChapters(b);
+      BOOKS[b].chapters === 1 ? openVerses(b, 1) : openChapters(b);
     }
   };
   draw();
@@ -1753,30 +1805,60 @@ function booksFrom(b) {
   openBooks();
 }
 
+const introBtn = (b) => `<button class="page-intro-btn" data-intro="${b}"><svg viewBox="0 0 24 24"><path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H11v17H5.5A1.5 1.5 0 0 1 4 18.5zM20 4.5A1.5 1.5 0 0 0 18.5 3H13v17h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg><span>${t("nav.intro")}</span></button>`;
+
 function openChapters(b) {
   chaptersBook = b;
   const tab = activeTab();
   const book = BOOKS[b];
-  const body = openPage("chapters", bookName(b), `
-    <p class="hint" style="margin:2px 2px 14px">${esc(otherBookName(b))} · ${t(b === 18 ? "intro.psalms" : "intro.chapters", { n: book.chapters })}</p>
-    <div class="chapter-grid">${range(book.chapters).map((c) =>
-      `<button data-c="${c}" class="${!pendingNewTab && b === tab.b && c === tab.c ? "cur" : ""}">${c}</button>`).join("")}</div>`, {
-    back: { label: t("books.back"), onClick: () => booksFrom(b) },
-    actions: `<button class="page-intro-btn" data-intro="${b}"><svg viewBox="0 0 24 24"><path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H11v17H5.5A1.5 1.5 0 0 1 4 18.5zM20 4.5A1.5 1.5 0 0 0 18.5 3H13v17h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg>${t("nav.intro")}</button>`,
-  });
+  pick ||= { b: tab.b, c: tab.c };
+  if (pick.b !== b) pick = { b, c: null };
+  const body = openPage("chapters", bookName(b), `${pickSteps("c")}
+    <div class="chapter-grid pk-nums">${range(book.chapters).map((c) =>
+      `<button data-c="${c}" class="${c === pick.c ? "cur" : ""}">${c}</button>`).join("")}</div>
+    <p class="hint pk-hint">${esc(otherBookName(b))} · ${t(b === 18 ? "intro.psalms" : "intro.chapters", { n: book.chapters })}</p>
+    ${pickNewTab()}`, { back: pickBack(b), actions: introBtn(b) });
   body.onclick = (e) => {
+    if (pickStepTap(e) || pickNewTabTap(e)) return;
     const el = e.target.closest("[data-c]");
-    if (el) goFromPage(b, Number(el.dataset.c));
+    if (el) openVerses(b, Number(el.dataset.c));
   };
+  getBook(state.settings.zh, b).catch(() => {}); // its verses are counted on the next step
   // Scroll only when the current chapter is below the first screen (Psalm 119), so 1 stays in view otherwise.
   const cur = $(".chapter-grid .cur", body);
   if (cur && cur.getBoundingClientRect().bottom > innerHeight - 90) cur.scrollIntoView({ block: "center" });
 }
 
+/** The verse numbers of a chapter: a tap opens the chapter at that verse. */
+async function openVerses(b, c) {
+  chaptersBook = b;
+  pick = { b, c };
+  const tab = activeTab();
+  const body = openPage("chapters", `${bookName(b)} ${c}`, `${pickSteps("v")}
+    <button class="pk-whole" data-whole>${t("pick.whole")}<svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    <div class="chapter-grid pk-nums" id="pk-verses"></div>
+    ${pickNewTab()}`, { back: pickBack(b), actions: introBtn(b) });
+  body.onclick = (e) => {
+    if (pickStepTap(e) || pickNewTabTap(e)) return;
+    if (e.target.closest("[data-whole]")) return goFromPage(b, c);
+    const el = e.target.closest("[data-v]");
+    if (el) goFromPage(b, c, Number(el.dataset.v));
+  };
+  const gen = pageGen;
+  const verses = await getChapter(state.settings.zh, b, c).catch(() => null);
+  if (gen !== pageGen) return;
+  const here = !pendingNewTab && b === tab.b && c === tab.c;
+  $("#pk-verses", body).innerHTML = verses?.length
+    ? range(verses.length).map((v) => `<button data-v="${v}" class="${here && v === tab.v ? "cur" : ""}">${v}</button>`).join("")
+    : `<p class="hint" style="grid-column:1/-1">${t("loadError")}</p>`;
+}
+
 /** The chapter numbers of the book being read, e.g. from 诗篇 23 straight to 诗篇 1. */
 function openCurrentBook() {
   pendingNewTab = false;
-  openChapters(activeTab().b);
+  pick = null;
+  const { b } = activeTab();
+  BOOKS[b].chapters === 1 ? openVerses(b, 1) : openChapters(b);
 }
 
 /* ---------- Version & display sheet ---------- */
@@ -1842,7 +1924,12 @@ function recentPassages(n) {
 
 const range = (n) => Array.from({ length: n }, (_, i) => i + 1);
 
-$("#btn-ref").onclick = () => openCurrentBook();
+$("#btn-ref").onclick = () => { // the book's name: choose a book
+  pendingNewTab = false;
+  pick = null;
+  booksFrom(activeTab().b);
+};
+$("#btn-chap").onclick = () => openCurrentBook(); // the chapter's number: choose a chapter
 $("#btn-version").onclick = () => openVersionSheet();
 
 /* ---------- Note editor ---------- */
@@ -4683,7 +4770,8 @@ function finishWelcome() {
     el.innerHTML = "";
   }, 350);
   document.body.classList.remove("page-open");
-  openBooks({ newTab: false, title: t("nav.start") });
+  pickStart = true;
+  openBooks({ newTab: false });
 }
 
 /** The launch screen fades once the app is drawn; on the first run the logo glides up into the welcome. */
