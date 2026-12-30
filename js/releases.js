@@ -3,6 +3,14 @@
 // once, and Settings → "What's new" lists them all (whatsnew.js).
 export const RELEASES = [
   {
+    v: "1.21.0", date: "2026-12-30",
+    notes: {
+      zh: ["选经文更快：书卷、章、节都是一格一格的，点三下就到。全部书卷在一页，按一下就跳到章，再按一下跳到节", "上面的书名和章数分成两个按钮：点书名换书卷，点数字换章", "分页都留着：选经文时可以打开「开在新分页」，原来读的那章留着不动", "搜索（如 约 3 16）和最近查阅照旧"],
+      zht: ["選經文更快：書卷、章、節都是一格一格的，點三下就到。全部書卷在一頁，按一下就跳到章，再按一下跳到節", "上面的書名和章數分成兩個按鈕：點書名換書卷，點數字換章", "分頁都留著：選經文時可以開啟「開在新分頁」，原來讀的那章留著不動", "搜尋（如 約 3 16）和最近查閱照舊"],
+      en: ["Faster passage picking: books, chapters and verses are tiles, three taps and you are there. All books fit one page; a tap goes to the chapters, another to the verses", "The title is now two buttons: tap the book’s name to change book, the number to change chapter", "Tabs stay: while picking, switch on “Open in a new tab” and the chapter you were reading stays open", "Search (e.g. John 3:16) and recent passages work as before"],
+    },
+  },
+  {
     v: "1.20.3", date: "2026-12-26",
     notes: {
       zh: ["第一次打开 app 更快了", "修正：见证里在粗体字中间再加下划线，重新打开后记号可能乱掉", "一篇损坏的见证不会再让整个见证列表打不开"],

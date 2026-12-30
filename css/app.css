@@ -1304,3 +1304,53 @@ body.writing .tt-bar .tt-foot, body.writing .bottomnav { display: none; }
 .tl-v[aria-pressed="true"] { background: var(--accent-soft); }
 .tl-add { position: sticky; bottom: calc(-24px - var(--safe-b)); padding: 10px 0 calc(14px + var(--safe-b)); background: linear-gradient(transparent, var(--bg) 14px); }
 .tl-add .btn { width: 100%; }
+
+/* ---------- 选经文: book, chapter and verse on tiles ---------- */
+/* The reader's title is two buttons: the book's name and the chapter's number */
+.topbar .ref-btn { flex: 0 1 auto; height: 36px; padding: 0 9px 0 12px; gap: 2px; border-radius: 18px; background: var(--accent-soft); }
+.topbar #btn-chap { flex: none; font-variant-numeric: tabular-nums; }
+.topbar .ref-btn .chev { width: 14px; height: 14px; color: var(--accent); }
+.topbar .ver-pill { margin-left: auto; }
+@media (max-width: 430px) { .topbar .ref-btn { font-size: 17px; padding: 0 7px 0 10px; } }
+.pk-steps { display: flex; gap: 8px; margin: 2px auto 10px; }
+.pk-hint { margin-top: 12px; padding: 0 2px; }
+.pk-steps button { flex: 1 1 0; min-width: 0; text-align: left; padding: 7px 11px 8px; border-radius: 14px; background: var(--surface); border: 1.5px solid var(--line); }
+.pk-steps button:first-child { flex-grow: 2.2; }
+.pk-steps small { display: block; font-size: 11.5px; color: var(--muted); }
+.pk-steps b { display: block; font-size: 17px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.pk-steps .on { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+.pk-steps .on small { color: inherit; opacity: .75; }
+.pk-steps button:disabled b { color: var(--muted); }
+#books-main .testament-tabs { margin: 0 0 10px; }
+#books-main .testament-tabs button { padding: 8px 4px 7px; font-size: 16px; }
+.pk-books { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.pk-books button { height: 38px; min-width: 0; padding: 0 2px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); font-size: 13.5px; font-weight: 500; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; }
+.pk-books.en button { font-size: 14.5px; letter-spacing: 0; }
+.pk-books button:active { transform: scale(0.96); }
+.pk-books .cur { background: var(--accent) !important; border-color: var(--accent); color: var(--bg); font-weight: 700; }
+/* Each kind of book has its own faint colour */
+.pk-books .g1, .pk-legend .g1 { background: color-mix(in srgb, #c98f3c 13%, var(--surface)); }
+.pk-books .g2, .pk-legend .g2 { background: color-mix(in srgb, #4f9e62 13%, var(--surface)); }
+.pk-books .g3, .pk-legend .g3 { background: color-mix(in srgb, #4d85c9 13%, var(--surface)); }
+.pk-books .g4, .pk-legend .g4 { background: color-mix(in srgb, #c9577f 13%, var(--surface)); }
+.pk-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 9px 2px 0; font-size: 11.5px; color: var(--muted); }
+.pk-legend span { display: flex; align-items: center; gap: 4px; }
+.pk-legend i { width: 11px; height: 11px; border-radius: 3px; border: 1px solid var(--line); background: var(--surface); }
+#books-main .nav-section { margin-top: 16px; }
+.chapter-grid.pk-nums { grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.chapter-grid.pk-nums button { height: 50px; border-radius: 12px; font-size: 19px; }
+@media (min-width: 560px) { .chapter-grid.pk-nums { grid-template-columns: repeat(10, 1fr); } .pk-books { grid-template-columns: repeat(6, 1fr); } }
+.pk-whole { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 46px; margin-bottom: 10px; border-radius: 12px; border: 1.5px dashed var(--accent); background: var(--accent-soft); color: var(--accent); font-size: 15.5px; font-weight: 600; }
+.pk-whole svg { width: 18px; height: 18px; }
+.pk-new { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 16px; padding: 10px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); text-align: left; font-size: 15px; }
+.pk-new > span { flex: 1; min-width: 0; }
+.pk-new small { display: block; font-size: 12.5px; color: var(--muted); }
+.pk-new b { flex: none; width: 46px; height: 28px; border-radius: 14px; background: var(--line); position: relative; transition: background .2s; }
+.pk-new b::after { content: ""; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); transition: transform .2s; }
+.pk-new[aria-checked="true"] b { background: var(--accent); }
+.pk-new[aria-checked="true"] b::after { transform: translateX(18px); }
+.pk-books .long { font-size: 11px; letter-spacing: -0.05em; padding: 0; }
+@media (min-width: 400px) { .pk-books .long { font-size: 12px; } }
+@media (max-width: 350px) { .pk-books { grid-template-columns: repeat(3, 1fr); } .pk-books .long { font-size: 12.5px; } .chapter-grid.pk-nums button { height: 44px; font-size: 17px; } }
+.topbar .ver-pill { flex: 0 1000 auto; min-width: 46px; }
+@media (max-width: 350px) { .topbar .ref-btn .chev { display: none; } .topbar .ref-btn { padding: 0 8px; font-size: 16px; } .topbar .icon-btn.labeled { width: 38px; } }

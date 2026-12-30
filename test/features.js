@@ -35,10 +35,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const shot = async (name) => shots && (await wait(250), await p.screenshot({ path: path.join(shots, name) }));
     const local = (k) => p.evaluate((k) => JSON.parse(localStorage.getItem("bible." + k)), k);
     const toastText = async () => (await p.waitForSelector("#toast:not([hidden])", { timeout: 3000 }).catch(() => null)) && p.textContent("#toast");
-    const label = () => p.textContent("#ref-label");
+    const label = async () => (await p.textContent("#ref-label")) + " " + (await p.textContent("#chap-label"));
     const openSearch = async () => {
       await p.click("#btn-ref");
-      await p.click("#page-back");
       await p.waitForSelector("#nav-q");
     };
     await p.goto(`http://localhost:${PORT}/index.html`);
