@@ -1609,11 +1609,8 @@ const pickBack = (b) => !pickStart
   ? { label: t(pendingNewTab ? "cancel" : "pick.back"), onClick: () => showReader() }
   : b === undefined ? null : { label: t("books.back"), onClick: () => booksFrom(b) };
 
-/** A book's name on its tile. The two longest Chinese names take two lines (帖撒罗尼迦 / 前书) rather than smaller letters. */
-const tileName = (b, en) => {
-  const name = bookName(b);
-  return !en && name.length > 6 ? `${esc(name.slice(0, -2))}<br>${esc(name.slice(-2))}` : esc(name);
-};
+/** A book's tile: its English name above its Chinese one, whatever language the app is in. */
+const tileName = (b) => `<b>${esc(BOOKS[b].en)}</b><small>${esc(zhBookName(b))}</small>`;
 
 /** One size of letters for every book tile: the largest at which the longest name still fits. */
 function fitBooks() {
@@ -1622,7 +1619,7 @@ function fitBooks() {
   grid.style.fontSize = "";
   const range = document.createRange();
   let widest = 0;
-  for (const el of grid.children) {
+  for (const el of grid.querySelectorAll("b")) {
     range.selectNodeContents(el);
     widest = Math.max(widest, range.getBoundingClientRect().width);
   }
@@ -1672,7 +1669,6 @@ function openBooks({ newTab = pendingNewTab } = {}) {
   const draw = () => {
     const recent = recentPassages(6);
     const books = booksTestament === "ot" ? BOOKS.slice(0, 39) : BOOKS.slice(39);
-    const en = isEn(); // English names are long: three columns, so each is written in full
     const groups = BOOK_GROUPS.filter(([, a]) => (a >= 39) === (booksTestament === "nt"));
     main.innerHTML = `${pickSteps("b")}
       <div class="testament-tabs">
@@ -1680,8 +1676,8 @@ function openBooks({ newTab = pendingNewTab } = {}) {
         <button data-test="nt" class="${booksTestament === "nt" ? "on" : ""}">${t("nav.nt")}</button>
         <button data-test="theme" class="${booksTestament === "theme" ? "on" : ""}">${t("theme.tab")}</button>
       </div>
-      ${booksTestament === "theme" ? `<div id="pk-themes"></div>` : `<div class="pk-books${en ? " en" : ""}">${groups.map(([, a, z], g) => BOOKS.slice(a, z).map((bk) =>
-        `<button class="g${g}${bk.i === pick.b ? " cur" : ""}" data-b="${bk.i}">${tileName(bk.i, en)}</button>`).join("")).join("")}</div>
+      ${booksTestament === "theme" ? `<div id="pk-themes"></div>` : `<div class="pk-books">${groups.map(([, a, z], g) => BOOKS.slice(a, z).map((bk) =>
+        `<button class="g${g}${bk.i === pick.b ? " cur" : ""}" data-b="${bk.i}">${tileName(bk.i)}</button>`).join("")).join("")}</div>
       <div class="pk-legend">${groups.map(([name], g) => `<span><i class="g${g}"></i>${t("group." + name)}</span>`).join("")}</div>
       ${recent.length ? `<div class="nav-section section-row"><span>${t("nav.recent")}</span><button class="link-btn" data-clear-recent>${t("nav.clearRecent")}</button></div>
         <div class="recent">${recent.map((h) => `<button data-recent="${vkey(h.b, h.c, h.v)}">${esc(refText(h.b, h.c, h.v > 1 ? h.v : null))}</button>`).join("")}</div>` : ""}`}

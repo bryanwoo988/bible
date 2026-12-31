@@ -3,6 +3,14 @@
 // once, and Settings → "What's new" lists them all (whatsnew.js).
 export const RELEASES = [
   {
+    v: "1.23.0", date: "2026-12-31",
+    notes: {
+      zh: ["选书卷的格子现在两种语言都写：英文在上，中文在下。不管 app 设成中文还是英文都一样"],
+      zht: ["選書卷的格子現在兩種語言都寫：英文在上，中文在下。不管 app 設成中文還是英文都一樣"],
+      en: ["The book tiles now show both names: English above, Chinese below, whichever language the app is set to"],
+    },
+  },
+  {
     v: "1.22.0", date: "2026-12-30",
     notes: {
       zh: ["新功能「主题」：选经文页的「旧约 / 新约」旁边多了「主题」，平常会用到的经文一组一组放好，要用时马上找到", "常用主题有 15 个：平安、安慰、惧怕忧虑、感恩、盼望、信心、生病医治、饶恕、引导、婚礼、安息礼拜、生日祝福、新年、圣诞、复活节", "点一个主题，经文直接写出来；点一段就跳去读，也可以全部复制或分享", "「我的主题」就是你在「收藏」里的文件夹；常用主题也可以一键加到自己的"],
