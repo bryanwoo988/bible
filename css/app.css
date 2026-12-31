@@ -1394,3 +1394,15 @@ body.writing .tt-bar .tt-foot, body.writing .bottomnav { display: none; }
 .pt-2 { display: flex; flex-direction: column; min-width: 0; text-align: left; }
 .pt-2 > span { font-size: 18px; font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pt-2 > small { font-size: 13.5px; font-weight: 400; line-height: 1.25; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 旧约 / 新约 / 主题: three large headings in both languages, plainly not tiles */
+#books-main .pk-kinds { margin: 0 0 12px; border-bottom: 1px solid var(--line); }
+#books-main .pk-kinds button { flex: 1 1 0; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  height: 60px; padding: 0 2px 6px; margin: 0; border: 0; border-radius: 0; background: none; color: var(--muted); font-size: inherit; font-weight: 400; }
+#books-main .pk-kinds b { font-size: min(25px, 6.6vw); font-weight: 500; line-height: 1.15; }
+#books-main .pk-kinds small { font-size: min(13px, 3.5vw); line-height: 1.2; letter-spacing: -0.01em; white-space: nowrap; }
+#books-main .pk-kinds button + button::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 16px; width: 1px; background: var(--line); }
+#books-main .pk-kinds .on { color: var(--accent); }
+#books-main .pk-kinds .on b { font-weight: 800; }
+#books-main .pk-kinds .on small { font-weight: 600; }
+#books-main .pk-kinds .on::after { content: ""; position: absolute; left: 14%; right: 14%; bottom: -1px; height: 4px; border-radius: 2px; background: var(--accent); }
