@@ -1382,3 +1382,15 @@ body.writing .tt-bar .tt-foot, body.writing .bottomnav { display: none; }
 .th-t .zh { display: block; margin-top: 3px; font-size: 16.5px; line-height: 1.6; }
 .th-t .en { display: block; margin-top: 3px; font-size: 15px; line-height: 1.5; color: var(--text-2); }
 .th-t .en:first-child { font-size: 16.5px; color: inherit; }
+
+/* The book's box and the chapter page's title: the English name above the Chinese one */
+.pk-steps .pk-book { display: flex; flex-direction: column; justify-content: center; padding-top: 4px; padding-bottom: 4px; }
+.pk-steps .pk-book b { font-size: min(16px, 4.1vw); line-height: 1.25; letter-spacing: -0.01em; }
+.pk-steps .pk-book .zh { font-size: 13px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pk-steps .pk-book.on .zh { color: inherit; opacity: 0.85; }
+@media (max-width: 380px) { .pk-steps button { padding-left: 9px; padding-right: 9px; } }
+@media (max-width: 350px) { .pk-steps .pk-book b { letter-spacing: -0.02em; } .pk-steps .pk-book .zh { font-size: 12px; }
+  .page-head:has(.pt-2) #page-back-label { display: none; } .pt-2 > span { font-size: 16px; } .pt-2 > small { font-size: 12.5px; } }
+.pt-2 { display: flex; flex-direction: column; min-width: 0; text-align: left; }
+.pt-2 > span { font-size: 18px; font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pt-2 > small { font-size: 13.5px; font-weight: 400; line-height: 1.25; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
