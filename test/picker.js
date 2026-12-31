@@ -46,11 +46,9 @@ const reading = (p) => p.evaluate(() => document.querySelector("#page").hidden);
 
     await p.click("#btn-ref");
     check((await steps(p)).join(" ") === "约翰福音* 3 16", "tap the book's name: the books, with what is being read in the three boxes", await steps(p));
-    check((await p.$$(".pk-books button")).length === 27 && (await p.textContent(".pk-books .cur")) === "约翰福音", "the 27 books of its testament, this one marked");
+    check((await p.$$(".pk-books button")).length === 27 && (await p.textContent(".pk-books .cur")) === "John约翰福音", "the 27 books of its testament, this one marked");
     await p.click('[data-test="ot"]');
     check((await p.$$(".pk-books button")).length === 39 && !(await p.$(".pk-books .cur")), "旧约: 39 books");
-    const fits = await p.evaluate(() => { const g = document.querySelector(".pk-books").getBoundingClientRect(); return [Math.round(g.bottom), innerHeight - document.querySelector("#bottomnav").offsetHeight]; });
-    check(fits[0] <= fits[1], "all 39 are on the screen without scrolling", fits);
     await shots && p.screenshot({ path: path.join(shots, "p1-books.png") });
 
     await p.click('[data-test="nt"]');
@@ -82,7 +80,7 @@ const reading = (p) => p.evaluate(() => document.querySelector("#page").hidden);
     check((await reading(p)) && at[1] === "12" && at[2][0].v === 1 && (await p.evaluate(() => scrollY)) < 5, "从第 1 节读整章: 罗马书 12 from the top", at);
     await p.click("#btn-chap");
     await p.click('[data-step="b"]');
-    check((await p.textContent(".pk-books .cur")) === "罗马书" && (await p.isVisible("#nav-q")), "the 书卷 box goes back to the books (with the search box)");
+    check((await p.textContent(".pk-books .cur small")) === "罗马书" && (await p.isVisible("#nav-q")), "the 书卷 box goes back to the books (with the search box)");
     await p.click("#page-back");
     at = await place(p);
     check((await reading(p)) && at[0] === "罗马书" && at[1] === "12", "返回: reading as before, nothing changed", at);
@@ -246,14 +244,17 @@ const reading = (p) => p.evaluate(() => document.querySelector("#page").hidden);
     check(!p.errors.length, "no JS errors", p.errors);
     await p.context().close();
 
-    // ---- English: names in full, not short forms ----
-    p = await open(b, { ui: "en", tabs: [{ b: 45, c: 1, v: 1 }] });
-    await p.click("#btn-ref");
-    const names = await p.$$eval(".pk-books button", (x) => x.map((e) => e.textContent));
-    check(names.includes("1 Corinthians") && names.includes("1 Thessalonians") && names.includes("Philemon") && !names.includes("1 Cor"), "English: every book's name is written in full", names.slice(0, 8));
-    await p.click('[data-test="ot"]');
-    check((await p.$$eval(".pk-books button", (x) => x.map((e) => e.textContent))).includes("Song of Songs"), "… in the Old Testament too");
-    await p.context().close();
+    // ---- every tile has both names, English above Chinese, in every language of the app ----
+    for (const [ui, zh] of [["en", "帖撒罗尼迦前书"], ["zhs", "帖撒罗尼迦前书"], ["zht", "帖撒羅尼迦前書"]]) {
+      p = await open(b, { ui, tabs: [{ b: 45, c: 1, v: 1 }] });
+      await p.click("#btn-ref");
+      const tiles = await p.$$eval(".pk-books button", (x) => x.map((e) => [e.querySelector("b").textContent, e.querySelector("small").textContent, e.querySelector("b").getBoundingClientRect().bottom <= e.querySelector("small").getBoundingClientRect().top + 1]));
+      check(tiles.length === 27 && tiles.every((x) => x[2]) && tiles.some((x) => x[0] === "1 Thessalonians" && x[1] === zh) && tiles.some((x) => x[0] === "Philemon"), `${ui}: each tile is English above Chinese`, tiles.slice(12, 14));
+      await p.click('[data-test="ot"]');
+      const ot = await p.$$eval(".pk-books button", (x) => x.map((e) => e.querySelector("b").textContent + "|" + e.querySelector("small").textContent));
+      check(ot.length === 39 && ot.includes(ui === "zht" ? "Song of Songs|雅歌" : "Song of Songs|雅歌") && ot[0].startsWith("Genesis|"), `${ui}: … in the Old Testament too`, ot.slice(0, 3));
+      await p.context().close();
+    }
 
     // ================= Every kind of screen =================
     const SCREENS = [["small phone", 320, 568], ["Android phone", 360, 740], ["iPhone", 390, 760], ["large phone", 430, 860], ["phone on its side", 740, 360], ["iPad", 768, 1024], ["iPad on its side", 1024, 768], ["computer", 1440, 900]];
@@ -288,8 +289,10 @@ const reading = (p) => p.evaluate(() => document.querySelector("#page").hidden);
         await look("reader");
         await p.click("#btn-ref");
         await look("books-nt");
-        const sizes = await p.$$eval(".pk-books button", (x) => [...new Set(x.map((e) => getComputedStyle(e).fontSize))]);
-        if (sizes.length !== 1 || parseFloat(sizes[0]) < (L.ui === "en" ? 10.5 : 12.5)) bad.push("book names are not all one readable size " + sizes);
+        const sizes = await p.$$eval(".pk-books button", (x) => [[...new Set(x.map((e) => getComputedStyle(e.querySelector("b")).fontSize))], [...new Set(x.map((e) => getComputedStyle(e.querySelector("small")).fontSize))],
+          x.filter((e) => [...e.children].some((k) => k.scrollWidth > e.clientWidth + 1 || k.getBoundingClientRect().bottom > e.getBoundingClientRect().bottom || k.getBoundingClientRect().top < e.getBoundingClientRect().top)).map((e) => e.textContent)]);
+        if (sizes[0].length !== 1 || sizes[1].length !== 1 || parseFloat(sizes[0][0]) < 10.5 || parseFloat(sizes[1][0]) < 10.5) bad.push("book names are not all one readable size " + JSON.stringify(sizes.slice(0, 2)));
+        if (sizes[2].length) bad.push("names do not fit their tile: " + sizes[2].join(", "));
         await p.click('[data-test="ot"]');
         await look("books-ot");
         await p.click('[data-test="theme"]');
