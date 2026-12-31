@@ -1678,11 +1678,8 @@ function openBooks({ newTab = pendingNewTab } = {}) {
     const books = booksTestament === "ot" ? BOOKS.slice(0, 39) : BOOKS.slice(39);
     const groups = BOOK_GROUPS.filter(([, a]) => (a >= 39) === (booksTestament === "nt"));
     main.innerHTML = `${pickSteps("b")}
-      <div class="testament-tabs">
-        <button data-test="ot" class="${booksTestament === "ot" ? "on" : ""}">${t("nav.ot")}</button>
-        <button data-test="nt" class="${booksTestament === "nt" ? "on" : ""}">${t("nav.nt")}</button>
-        <button data-test="theme" class="${booksTestament === "theme" ? "on" : ""}">${t("theme.tab")}</button>
-      </div>
+      <div class="testament-tabs pk-kinds">${[["ot", "旧约", "舊約", "Old Testament"], ["nt", "新约", "新約", "New Testament"], ["theme", "主题", "主題", "Themes"]].map(([k, zh, zht, en]) =>
+        `<button data-test="${k}" class="${booksTestament === k ? "on" : ""}"><b>${trad() || state.settings.zh === "cuvt" ? zht : zh}</b><small>${en}</small></button>`).join("")}</div>
       ${booksTestament === "theme" ? `<div id="pk-themes"></div>` : `<div class="pk-books">${groups.map(([, a, z], g) => BOOKS.slice(a, z).map((bk) =>
         `<button class="g${g}${bk.i === pick.b ? " cur" : ""}" data-b="${bk.i}">${tileName(bk.i)}</button>`).join("")).join("")}</div>
       <div class="pk-legend">${groups.map(([name], g) => `<span><i class="g${g}"></i>${t("group." + name)}</span>`).join("")}</div>

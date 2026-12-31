@@ -3,6 +3,14 @@
 // once, and Settings → "What's new" lists them all (whatsnew.js).
 export const RELEASES = [
   {
+    v: "1.23.2", date: "2026-12-31",
+    notes: {
+      zh: ["选书卷页的「旧约 / 新约 / 主题」变大、变明显，也写两种语言：中文在上，英文在下。选中的用你的主题颜色"],
+      zht: ["選書卷頁的「舊約 / 新約 / 主題」變大、變明顯，也寫兩種語言：中文在上，英文在下。選中的用你的主題顏色"],
+      en: ["Old Testament / New Testament / Themes are now large headings in both languages, Chinese above English; the chosen one is in your theme’s colour"],
+    },
+  },
+  {
     v: "1.23.1", date: "2026-12-31",
     notes: {
       zh: ["选章、选节的页面：上面的标题和「书卷」框也写两种语言，英文在上，中文在下", "章数下面那行小字不再重复书名，只写有几章"],

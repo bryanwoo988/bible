@@ -256,6 +256,40 @@ const reading = (p) => p.evaluate(() => document.querySelector("#page").hidden);
       await p.context().close();
     }
 
+    // ---- 旧约 / 新约 / 主题: large headings in both languages, Chinese above English ----
+    for (const [ui, w, h, dark, zh] of [["en", 402, 874, false, "旧约|新约|主题"], ["zht", 360, 740, true, "舊約|新約|主題"], ["zhs", 320, 568, false, "旧约|新约|主题"], ["en", 768, 1024, true, "旧约|新约|主题"], ["zhs", 1440, 900, false, "旧约|新约|主题"]]) {
+      p = await open(b, { ui, w, h, dark, tabs: [{ b: 42, c: 3, v: 16 }] });
+      const tag = `${ui} ${w}${dark ? " dark" : ""}`;
+      await p.click("#btn-ref");
+      for (const kind of ["nt", "ot", "theme"]) {
+        await p.click(`[data-test="${kind}"]`);
+        await p.waitForSelector(".pk-books button, .pk-themes button.g2");
+        const k = await p.evaluate(() => {
+          const row = document.querySelector(".pk-kinds"), bs = [...row.children], tile = document.querySelector(".pk-books button, .pk-themes button.g2");
+          const accent = getComputedStyle(document.querySelector(".pk-book.on")).backgroundColor;
+          return { zh: bs.map((e) => e.querySelector("b").textContent).join("|"), en: bs.map((e) => e.querySelector("small").textContent).join("|"),
+            on: bs.filter((e) => e.classList.contains("on")).map((e) => e.dataset.test + (getComputedStyle(e).color === accent ? "" : " wrong colour") + (getComputedStyle(e, "::after").backgroundColor === accent ? "" : " no line")).join(),
+            off: bs.filter((e) => !e.classList.contains("on")).every((e) => getComputedStyle(e).color !== accent),
+            plain: bs.every((e) => getComputedStyle(e).backgroundColor === "rgba(0, 0, 0, 0)" && getComputedStyle(e).borderTopWidth === "0px"),
+            cut: bs.some((e) => [...e.children].some((x) => x.scrollWidth > e.clientWidth + 1 || x.getBoundingClientRect().left < e.getBoundingClientRect().left - 0.5 || x.getBoundingClientRect().right > e.getBoundingClientRect().right + 0.5)),
+            order: bs.every((e) => e.querySelector("b").getBoundingClientRect().bottom <= e.querySelector("small").getBoundingClientRect().top + 1),
+            even: Math.max(...bs.map((e) => e.offsetWidth)) - Math.min(...bs.map((e) => e.offsetWidth)) <= 1, h: row.offsetHeight,
+            big: parseFloat(getComputedStyle(bs[0].querySelector("b")).fontSize) > parseFloat(getComputedStyle(tile.querySelector("b")).fontSize) + 5 };
+        });
+        check(k.zh === zh && k.en === "Old Testament|New Testament|Themes" && k.on === kind && k.off && k.plain && !k.cut && k.order && k.even && k.big && k.h >= 56 && k.h <= 64, `${tag} ${kind}: three large plain headings, both languages, the chosen one in the theme's colour with a line`, k);
+      }
+      if (shots) { await p.click('[data-test="nt"]'); await p.screenshot({ path: path.join(shots, `k-${ui}-${w}.png`) }); }
+      await p.context().close();
+    }
+    // … and the colour follows the look the user chose
+    p = await open(b, { tabs: [{ b: 42, c: 3, v: 16 }] });
+    await p.click("#btn-ref");
+    const kindColour = () => p.evaluate(() => getComputedStyle(document.querySelector(".pk-kinds .on")).color);
+    const before = await kindColour();
+    await p.evaluate(() => document.documentElement.style.setProperty("--accent", "rgb(90, 70, 200)"));
+    check((await kindColour()) === "rgb(90, 70, 200)" && before !== "rgb(90, 70, 200)", "the chosen heading takes the theme's colour", [before, await kindColour()]);
+    await p.context().close();
+
     // ---- the book's box and the chapter page's title: both names, the longest ones too ----
     for (const [ui, w, h, dark] of [["en", 402, 874, false], ["zhs", 390, 760, true], ["zht", 360, 740, false], ["en", 320, 568, true]]) {
       p = await open(b, { ui, w, h, dark, tabs: [{ b: 42, c: 3, v: 16 }] });
