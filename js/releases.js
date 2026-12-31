@@ -3,6 +3,14 @@
 // once, and Settings → "What's new" lists them all (whatsnew.js).
 export const RELEASES = [
   {
+    v: "1.23.1", date: "2026-12-31",
+    notes: {
+      zh: ["选章、选节的页面：上面的标题和「书卷」框也写两种语言，英文在上，中文在下", "章数下面那行小字不再重复书名，只写有几章"],
+      zht: ["選章、選節的頁面：上面的標題和「書卷」框也寫兩種語言，英文在上，中文在下", "章數下面那行小字不再重複書名，只寫有幾章"],
+      en: ["Choosing a chapter or verse: the title and the Book box now show both names too, English above Chinese", "The small line under the chapters no longer repeats the book’s name"],
+    },
+  },
+  {
     v: "1.23.0", date: "2026-12-31",
     notes: {
       zh: ["选书卷的格子现在两种语言都写：英文在上，中文在下。不管 app 设成中文还是英文都一样"],

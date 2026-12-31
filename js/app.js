@@ -1578,7 +1578,14 @@ function pickSteps(on) {
   pick ||= { b: tab.b, c: tab.c };
   const here = pick.b === tab.b && pick.c === tab.c;
   const box = (step, label, value, off = false) => `<button data-step="${step}" class="${on === step ? "on" : ""}"${off ? " disabled" : ""}><small>${t(label)}</small><b>${value ?? "–"}</b></button>`;
-  return `<div class="pk-steps">${box("b", "pick.book", esc(bookName(pick.b)))}${box("c", "pick.chapter", pick.c)}${box("v", "pick.verse", here && on !== "v" ? tab.v : null, !pick.c)}</div>`;
+  // the book's box: both names, English above Chinese, in place of the small label
+  const book = `<button data-step="b" class="pk-book${on === "b" ? " on" : ""}"><b>${esc(BOOKS[pick.b].en)}</b><small class="zh">${esc(zhBookName(pick.b))}</small></button>`;
+  return `<div class="pk-steps">${book}${box("c", "pick.chapter", pick.c)}${box("v", "pick.verse", here && on !== "v" ? tab.v : null, !pick.c)}</div>`;
+}
+/** The title of the chapter and verse pages: the book's English name above its Chinese one. */
+function bookTitle(b, c) {
+  const tail = c ? " " + c : "";
+  $("#page-title").innerHTML = `<span class="pt-2"><span>${esc(BOOKS[b].en + tail)}</span><small>${esc(zhBookName(b) + tail)}</small></span>`;
 }
 /** A tap on one of the three boxes. */
 function pickStepTap(e) {
@@ -1931,8 +1938,9 @@ function openChapters(b) {
   const body = openPage("chapters", bookName(b), `${pickSteps("c")}
     <div class="chapter-grid pk-nums">${range(book.chapters).map((c) =>
       `<button data-c="${c}" class="${c === pick.c ? "cur" : ""}">${c}</button>`).join("")}</div>
-    <p class="hint pk-hint">${esc(otherBookName(b))} · ${t(b === 18 ? "intro.psalms" : "intro.chapters", { n: book.chapters })}</p>
+    <p class="hint pk-hint">${t(b === 18 ? "intro.psalms" : "intro.chapters", { n: book.chapters })}</p>
     ${pickNewTab()}`, { back: pickBack(b), actions: introBtn(b) });
+  bookTitle(b);
   body.onclick = (e) => {
     if (pickStepTap(e) || pickNewTabTap(e)) return;
     const el = e.target.closest("[data-c]");
@@ -1953,6 +1961,7 @@ async function openVerses(b, c) {
     <button class="pk-whole" data-whole>${t("pick.whole")}<svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
     <div class="chapter-grid pk-nums" id="pk-verses"></div>
     ${pickNewTab()}`, { back: pickBack(b), actions: introBtn(b) });
+  bookTitle(b, c);
   body.onclick = (e) => {
     if (pickStepTap(e) || pickNewTabTap(e)) return;
     if (e.target.closest("[data-whole]")) return goFromPage(b, c);

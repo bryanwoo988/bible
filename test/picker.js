@@ -31,7 +31,7 @@ const open = async (b, { ui = "zhs", w = 390, h = 760, tabs = [{ b: 42, c: 3, v:
   return p;
 };
 const place = (p) => p.evaluate(() => [document.querySelector("#ref-label").textContent, document.querySelector("#chap-label").textContent, JSON.parse(localStorage.getItem("bible.tabs")), +localStorage.getItem("bible.activeTab") || 0]);
-const steps = (p) => p.$$eval(".pk-steps button", (x) => x.map((e) => e.querySelector("b").textContent + (e.classList.contains("on") ? "*" : "") + (e.disabled ? "!" : "")));
+const steps = (p) => p.$$eval(".pk-steps button", (x) => x.map((e) => (e.querySelector(".zh") || e.querySelector("b")).textContent + (e.classList.contains("on") ? "*" : "") + (e.disabled ? "!" : "")));
 const flashed = (p) => p.evaluate(() => document.querySelector(".v.flash, .v.is-flash, .v.hit")?.dataset.v || [...document.querySelectorAll(".v")].find((v) => /flash/.test(v.className))?.dataset.v || null);
 const reading = (p) => p.evaluate(() => document.querySelector("#page").hidden);
 
@@ -253,6 +253,39 @@ const reading = (p) => p.evaluate(() => document.querySelector("#page").hidden);
       await p.click('[data-test="ot"]');
       const ot = await p.$$eval(".pk-books button", (x) => x.map((e) => e.querySelector("b").textContent + "|" + e.querySelector("small").textContent));
       check(ot.length === 39 && ot.includes(ui === "zht" ? "Song of Songs|雅歌" : "Song of Songs|雅歌") && ot[0].startsWith("Genesis|"), `${ui}: … in the Old Testament too`, ot.slice(0, 3));
+      await p.context().close();
+    }
+
+    // ---- the book's box and the chapter page's title: both names, the longest ones too ----
+    for (const [ui, w, h, dark] of [["en", 402, 874, false], ["zhs", 390, 760, true], ["zht", 360, 740, false], ["en", 320, 568, true]]) {
+      p = await open(b, { ui, w, h, dark, tabs: [{ b: 42, c: 3, v: 16 }] });
+      const tag = `${ui} ${w}${dark ? " dark" : ""}`;
+      const look = () => p.evaluate(() => {
+        const box = document.querySelector(".pk-book"), other = document.querySelector('.pk-steps [data-step="c"]');
+        const [en, zh] = [box.querySelector("b"), box.querySelector(".zh")];
+        const title = document.querySelector("#page-title .pt-2");
+        const cut = (e) => e.scrollWidth > e.clientWidth + 1;
+        const seen = (e) => { const c = getComputedStyle(e).color.match(/[\d.]+/g).map(Number), g = getComputedStyle(box).backgroundColor.match(/[\d.]+/g).map(Number); return Math.abs(c[0] - g[0]) + Math.abs(c[1] - g[1]) + Math.abs(c[2] - g[2]) > 150; };
+        return { en: en.textContent, zh: zh.textContent, label: [...box.querySelectorAll("small")].length, cut: cut(en) || cut(zh), order: en.getBoundingClientRect().bottom <= zh.getBoundingClientRect().top + 1,
+          inside: zh.getBoundingClientRect().bottom <= box.getBoundingClientRect().bottom, same: Math.abs(box.offsetHeight - other.offsetHeight) <= 1, seen: seen(en) && seen(zh),
+          title: title && [title.children[0].textContent, title.children[1].textContent, cut(title.children[0]) || cut(title.children[1]), document.querySelector(".page-head").offsetHeight] };
+      });
+      await p.click("#btn-ref");
+      let k = await look();
+      const head = await p.evaluate(() => document.querySelector(".page-head").offsetHeight);
+      check(k.en === "John" && k.label === 1 && k.order && k.inside && k.same && k.seen && !k.title, `${tag}: the chosen book's box has both names and no small label, readable on its colour`, k);
+      await p.click('.pk-books [data-b="51"]');
+      k = await look();
+      check(k.en === "1 Thessalonians" && k.zh === (ui === "zht" ? "帖撒羅尼迦前書" : "帖撒罗尼迦前书") && !k.cut && k.order && k.inside && k.same && k.seen, `${tag}: 1 Thessalonians / 帖撒罗尼迦前书 fit the box`, k);
+      check(k.title && k.title[0] === "1 Thessalonians" && k.title[1] === k.zh && !k.title[2] && k.title[3] === head, `${tag}: the title has both names, in a bar of the same height`, [k.title, head]);
+      const hint = await p.textContent(".pk-hint");
+      check(/^5 /.test(hint.trim()) && !/Thess|帖撒/.test(hint), `${tag}: the line under the chapters says only how many`, hint);
+      if (shots) await p.screenshot({ path: path.join(shots, `b-${ui}-${w}.png`) });
+      await p.click('.pk-nums [data-c="5"]');
+      await p.waitForSelector("#pk-verses [data-v]");
+      k = await look();
+      check(k.title[0] === "1 Thessalonians 5" && !k.title[2] && !k.cut && k.seen && k.same, `${tag}: the same on the verse page`, k);
+      check(!p.errors.length, `${tag}: no JS errors`, p.errors);
       await p.context().close();
     }
 
