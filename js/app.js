@@ -4794,7 +4794,8 @@ const deviceLang = () => {
   return n.startsWith("zh") ? (/tw|hk|mo|hant/.test(n) ? "zht" : "zhs") : "en";
 };
 const W = { shown: false, busy: null, menu: false };
-const RINGS = `<div class="rings">${[220, 340, 470, 620].map((w) => `<i style="width:${w}px;height:${w}px"></i>`).join("")}</div>`;
+// What the app is for, in three lines on the welcome screen
+const WFEATS = [[ICON.search, "welcome.f1"], [ICON.note, "welcome.f2"], ['<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>', "welcome.f3"]];
 
 function showWelcome() {
   W.shown = true;
@@ -4821,10 +4822,11 @@ function drawWelcome() {
        <button class="wbtn gst" id="w-guest">${t("welcome.guest")}</button>
        <p class="wfoot">${t("welcome.foot")}</p>`;
   const cur = UI_LANGS.find(([v]) => v === uiLang()) || UI_LANGS[0];
-  el.innerHTML = `${RINGS}
+  el.innerHTML = `
     <button class="wlang" id="w-lang" aria-haspopup="true" aria-label="${cur[1]}">${AICON.globe}<span class="long">${cur[1]}</span><span class="short">${{ zhs: "简", zht: "繁", en: "EN" }[cur[0]]}</span> ▾</button>
     <div class="hero"${waiting ? ' style="opacity:0"' : ""}><div class="wlogo"><img src="icons/logo.png" alt=""></div>
-      <div class="tt">${t("splash.name")}</div><div class="ss">${t("splash.sub")}</div></div>
+      <div class="tt">${t("splash.name")}</div>
+      <ul class="wfeats">${WFEATS.map(([icon, key]) => `<li>${icon}<span>${t(key)}</span></li>`).join("")}</ul></div>
     <div class="wcard${waiting ? " pre" : W.drawn ? " still" : ""}">${card}</div>
     ${W.menu ? `<div class="wdim" id="w-dim"></div><div class="wmenu">${UI_LANGS.map(([v, label]) =>
       `<button data-lang="${v}" class="${v === uiLang() ? "on" : ""}">${label}${v === uiLang() ? " ✓" : ""}</button>`).join("")}</div>` : ""}`;
@@ -4914,7 +4916,7 @@ function hideSplash() {
     // The background is the same: only the logo and name move, from the middle to the top.
     sp.classList.add("glide");
     const a = logo.getBoundingClientRect(), b = wl.getBoundingClientRect();
-    $$(".rings, .bb", sp).forEach((x) => { x.style.transition = "opacity .3s"; x.style.opacity = 0; });
+    $$(".bb", sp).forEach((x) => { x.style.transition = "opacity .3s"; x.style.opacity = 0; });
     c.style.transformOrigin = "50% 0";
     c.style.transition = "transform .5s cubic-bezier(.2,.9,.25,1)";
     c.style.transform = `translateY(calc(-50% + ${b.top - a.top}px)) scale(${b.width / a.width})`;

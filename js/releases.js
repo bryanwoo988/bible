@@ -3,6 +3,14 @@
 // once, and Settings → "What's new" lists them all (whatsnew.js).
 export const RELEASES = [
   {
+    v: "1.24.0", date: "2027-01-01",
+    notes: {
+      zh: ["第一次打开的欢迎页重新设计：标志下面用三行介绍 app 可以做什么（几下找到经文、边读边写笔记和画线、笔记全部保存）", "拿掉标志后面一圈一圈的圆，启动画面也一样"],
+      zht: ["第一次開啟的歡迎頁重新設計：標誌下面用三行介紹 app 可以做什麼（幾下找到經文、邊讀邊寫筆記和畫線、筆記全部儲存）", "拿掉標誌後面一圈一圈的圓，啟動畫面也一樣"],
+      en: ["The welcome screen of the first run is redesigned: three lines under the logo say what the app is for (find any verse in a few taps, write notes and highlight as you read, all your notes are saved)", "The circles behind the logo are gone, on the launch screen too"],
+    },
+  },
+  {
     v: "1.23.2", date: "2026-12-31",
     notes: {
       zh: ["选书卷页的「旧约 / 新约 / 主题」变大、变明显，也写两种语言：中文在上，英文在下。选中的用你的主题颜色"],
