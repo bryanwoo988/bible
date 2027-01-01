@@ -53,6 +53,7 @@ python3 -m http.server 8765
 
 `node test/folders.js` checks 收藏: saving into folders, creating, renaming, reordering and deleting them, and old bookmarks moving to 未分类.
 `node test/pray-filter.js` checks a prayer topic's filters (有小记, 没小记, 已蒙应允) sorting by 小记 date or by when a passage was added, and 逐段默念 following them.
+`node test/welcome.js` checks the first run's welcome screen (logo, three lines on what the app is for, the sign-in card) on every screen size, language and look.
 `node test/picker.js` checks choosing a passage on tiles, tabs, and that it fits every screen from a 320px phone to a computer.
 `node test/kb.js` checks writing a long testimony with the phone's keyboard up (imitated): title bar on top, format buttons on the keyboard, nothing jumps.
 

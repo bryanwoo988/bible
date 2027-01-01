@@ -503,23 +503,13 @@ body.playing #btn-tts { color: var(--accent); }
 .nav-testament small { font-size: 11.5px; color: var(--muted); font-weight: 400; }
 
 /* ---------- Launch screen and first-run welcome (same picture as splash/*.png) ---------- */
-:root { --wh-top: calc(var(--safe-t) + 74px); --wcard-h: 450px; --sp-bg: radial-gradient(120% 80% at 50% 38%, #b07d47 0%, #8a5a2b 55%, #6e4520 100%); }
+:root { --sp-bg: radial-gradient(120% 80% at 50% 38%, #b07d47 0%, #8a5a2b 55%, #6e4520 100%); }
 #splash {
   position: fixed; inset: 0; z-index: 90; background: var(--sp-bg); color: #fff; overflow: hidden;
   transition: opacity 0.25s ease, visibility 0.25s; pointer-events: none;
 }
 #splash.out { opacity: 0; visibility: hidden; }
 #splash.glide { background: transparent; }
-#splash .rings, .welcome .rings { position: absolute; left: 50%; top: 42%; }
-.welcome .rings { top: calc(var(--wh-top) + 52px); }
-#splash .rings i, .welcome .rings i {
-  position: absolute; left: 0; top: 0; border: 1.5px solid rgba(255, 255, 255, 0.14); border-radius: 50%; transform: translate(-50%, -50%);
-}
-#splash .rings i { animation: sp-pulse 2.4s ease-in-out infinite; }
-#splash .rings i:nth-child(2) { animation-delay: 0.2s; }
-#splash .rings i:nth-child(3) { animation-delay: 0.4s; }
-#splash .rings i:nth-child(4) { animation-delay: 0.6s; }
-@keyframes sp-pulse { 50% { border-color: rgba(255, 255, 255, 0.26); } }
 #splash .c { position: absolute; left: 0; right: 0; top: 42%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; }
 #splash .logo, .welcome .wlogo {
   width: 104px; height: 104px; border-radius: 30px; background: #fff; display: grid; place-items: center;
@@ -531,10 +521,40 @@ body.playing #btn-tts { color: var(--accent); }
 .welcome .ss:empty { display: none; }
 #splash .bb { position: absolute; left: 0; right: 0; bottom: 9%; text-align: center; font-size: 14px; letter-spacing: 0.3em; opacity: 0.8; font-weight: 600; }
 
-.welcome { position: fixed; inset: 0; z-index: 70; background: var(--sp-bg); color: #fff; overflow: hidden; }
+.welcome { position: fixed; inset: 0; z-index: 70; background: var(--sp-bg); color: #fff; overflow: hidden auto; display: flex; flex-direction: column; }
 .welcome[hidden] { display: none; }
 .welcome.leave { opacity: 0; transition: opacity 0.35s ease; }
-.welcome .hero { position: absolute; left: 0; right: 0; top: var(--wh-top); display: flex; flex-direction: column; align-items: center; transition: opacity 0.2s; }
+/* The logo, the name and three lines on what the app is for: centred in the room above the card */
+.welcome .hero { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: calc(var(--safe-t) + 16px) 20px 16px; transition: opacity 0.2s; }
+.welcome .wlogo { width: 72px; height: 72px; border-radius: 22px; }
+.welcome .wlogo img { width: 46px; height: 46px; }
+.welcome .tt { margin-top: 14px; font-size: 24px; line-height: 1.2; }
+.wfeats { list-style: none; margin: 18px 0 0; padding: 0; display: flex; flex-direction: column; gap: 11px; max-width: 100%; }
+.wfeats li { display: flex; align-items: center; gap: 13px; font-size: 16.5px; font-weight: 600; line-height: 1.25; }
+.wfeats svg { flex: none; box-sizing: border-box; width: 34px; height: 34px; padding: 8px; border-radius: 11px; background: rgba(255, 255, 255, 0.17); fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+@media (min-height: 700px) { .wcard { min-height: calc(366px + var(--safe-b)); } }
+@media (min-height: 800px) {
+  .welcome .wlogo { width: 88px; height: 88px; border-radius: 26px; }
+  .welcome .wlogo img { width: 56px; height: 56px; }
+  .welcome .tt { margin-top: 18px; font-size: 28px; }
+  .wfeats { margin-top: 24px; gap: 14px; }
+}
+@media (max-height: 640px), (max-width: 350px) {
+  .welcome .hero { padding-top: calc(var(--safe-t) + 10px); padding-bottom: 10px; }
+  .welcome .wlogo { width: 52px; height: 52px; border-radius: 16px; }
+  .welcome .wlogo img { width: 34px; height: 34px; }
+  .welcome .tt { margin-top: 8px; font-size: 20px; }
+  .wfeats { margin-top: 9px; gap: 5px; }
+  .wfeats li { font-size: 14px; gap: 10px; }
+  .wfeats svg { width: 28px; height: 28px; padding: 6px; border-radius: 9px; }
+  .wcard { padding-top: 16px; padding-bottom: calc(var(--safe-b) + 12px); }
+  .wcard h2 { font-size: 21px; margin-bottom: 3px; }
+  .wcard .wlead { margin-bottom: 10px; font-size: 14px; }
+  .wcard .wsub { margin-top: 6px; font-size: 12.5px; line-height: 1.35; }
+  .wcard .wfoot { padding-top: 8px; }
+  .wcard .wbtn { min-height: 48px; }
+  .wcard .wor { margin: 9px 0; }
+}
 .wlang {
   position: absolute; z-index: 2; top: calc(var(--safe-t) + 12px); right: 16px; display: flex; align-items: center; gap: 6px;
   height: 36px; padding: 0 14px; border-radius: 18px; background: rgba(255, 255, 255, 0.2); color: #fff;
@@ -551,8 +571,8 @@ body.playing #btn-tts { color: var(--accent); }
 .wmenu button { width: 100%; height: 48px; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; border-radius: 12px; font-size: 16px; font-weight: 600; }
 .wmenu button.on { background: var(--accent-soft); color: var(--accent); }
 .wcard {
-  position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--wcard-h) + var(--safe-b)); display: flex; flex-direction: column;
-  background: var(--surface); color: var(--text); border-radius: 30px 30px 0 0; padding: 26px 24px calc(var(--safe-b) + 22px);
+  flex: none; width: 100%; box-sizing: border-box; display: flex; flex-direction: column;
+  background: var(--surface); color: var(--text); border-radius: 30px 30px 0 0; padding: 24px 24px calc(var(--safe-b) + 20px);
   box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.15); animation: wup 0.45s cubic-bezier(0.2, 0.9, 0.25, 1);
   max-width: 560px; margin: 0 auto;
 }
@@ -561,7 +581,7 @@ body.playing #btn-tts { color: var(--accent); }
 .wcard.go { transition: transform 0.5s cubic-bezier(0.2, 0.9, 0.25, 1); }
 .wcard.still { animation: none; }
 .wcard h2 { margin: 0 0 6px; font-size: 24px; font-weight: 800; }
-.wlead { margin: 0 0 20px; color: var(--text-2); font-size: 15px; line-height: 1.5; }
+.wlead { margin: 0 0 16px; color: var(--text-2); font-size: 15px; line-height: 1.5; }
 .wbtn {
   width: 100%; min-height: 54px; flex: none; border-radius: 16px; display: flex; align-items: center; justify-content: center; gap: 10px;
   font-size: 17px; font-weight: 700; padding: 6px 14px;
@@ -573,7 +593,7 @@ body.playing #btn-tts { color: var(--accent); }
 .wor { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; margin: 14px 0; }
 .wor::before, .wor::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .wfoot { margin: auto 0 0; padding-top: 12px; font-size: 12.5px; color: var(--muted); text-align: center; line-height: 1.5; }
-.wload { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; padding-bottom: 30px; }
+.wload { flex: 1; min-height: 300px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; padding-bottom: 30px; }
 .wspin {
   width: 46px; height: 46px; border-radius: 50%; border: 4px solid var(--accent-soft); border-top-color: var(--accent);
   animation: spin 0.8s linear infinite; margin-bottom: 14px;
@@ -582,15 +602,6 @@ body.playing #btn-tts { color: var(--accent); }
 .wload b { font-size: 18px; font-weight: 700; }
 .wload span { font-size: 14px; color: var(--muted); }
 svg.glogo { width: 20px; height: 20px; flex: none; stroke: none; }
-
-/* Short screens: a smaller logo, so the card fits */
-@media (max-height: 720px) {
-  :root { --wh-top: calc(var(--safe-t) + 20px); --wcard-h: 420px; }
-  .welcome .wlogo { width: 72px; height: 72px; border-radius: 22px; }
-  .welcome .wlogo img { width: 46px; height: 46px; }
-  .welcome .ss { display: none; }
-  .welcome .tt { margin-top: 12px; font-size: 24px; }
-}
 
 /* ---------- Google account (Settings) ---------- */
 .acct { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; margin-bottom: 16px; max-width: 720px; }
